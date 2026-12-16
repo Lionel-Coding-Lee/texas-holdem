@@ -2,8 +2,9 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { webPage, windowsTargets } from '../scripts/artifacts.js'
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)))
 const dest = 'build/windows'
@@ -57,15 +58,12 @@ const licenses = ['THIRD_PARTY_NOTICES.txt',sdk+'/LICENSE.txt',sdk+'/NOTICE.txt'
 writeFileSync(dest+'/licenses.txt',licenses)
 const template = readFileSync('windows/app.rc','utf8')
 const built=[]
-for (const [arch,cpu,filename] of [
-  ['x64','x86_64','德州扑克.exe'],
-  ['arm64','aarch64','德州扑克-ARM64.exe'],
-]) {
+for (const {arch,cpu,exe:filename} of windowsTargets) {
   console.log('正在构建 '+filename)
   const target = cpu+'-windows-gnu'
   const stem = dest+'/'+arch
   const loader = sdk+'/build/native/'+arch+'/WebView2Loader.dll'
-  writeFileSync(stem+'.rc',template.replace('@LOADER@',loader))
+  writeFileSync(stem+'.rc',template.replace('@LOADER@',loader).replace('@GAME_PAGE@',webPage))
   run(zig,'rc','/c','65001','/:no-preprocess','/:target',cpu,stem+'.rc',stem+'-resources.obj')
   run(zig,'cc','-target',target,'-Os','-std=c++17','-fno-exceptions','-fno-rtti','-fno-threadsafe-statics',
     '-Iwindows','-isystem',sdk+'/build/native/include','-Wall','-Wextra','-c','windows/main.cpp','-o',stem+'.obj')
@@ -75,6 +73,7 @@ for (const [arch,cpu,filename] of [
   built.push({source:stem+'.exe',filename})
 }
 for (const {source,filename} of built) {
+  mkdirSync(dirname(filename),{recursive:true})
   copyFileSync(source,filename)
   console.log(filename,hash(filename))
 }

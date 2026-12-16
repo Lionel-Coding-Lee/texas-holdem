@@ -1,7 +1,7 @@
 LANGUAGE 4, 2
 1 ICON "windows/table.ico"
 1 24 "windows/app.manifest"
-101 RCDATA "index.html"
+101 RCDATA "@GAME_PAGE@"
 102 RCDATA "@LOADER@"
 103 RCDATA "build/windows/licenses.txt"
 

@@ -1,23 +1,33 @@
 # 德州扑克
 
-一款中文单机无限注德州扑克游戏。只使用虚拟筹码，离线运行，无需登录。
+中文单机无限注德州扑克。和 1 至 7 位电脑牌手对局，支持经典十圈、鱿鱼游戏和淘汰赛。离线运行，无需登录，只使用虚拟筹码。
 
-**Windows 用户**只需复制下列一个文件到电脑，双击即可启动，无需把项目文件夹一起带走。两个版本均采用普通用户权限，未进行代码签名。
+## 下载与启动
 
-| 目标电脑 | 可执行文件 |
-| --- | --- |
-| Intel 或 AMD 64 位电脑，Windows 10 1607 及以后版本或 Windows 11 | [德州扑克.exe](德州扑克.exe) |
-| Windows on ARM 64 位电脑，例如搭载骁龙的设备 | [德州扑克-ARM64.exe](德州扑克-ARM64.exe) |
+只需下载适合自己设备的**一个文件**，无需克隆仓库或安装 Node.js。
 
-独立窗口使用 Microsoft Edge WebView2 运行时。若未安装或启动失败，游戏会询问是否用默认浏览器打开内置离线版。也可以安装 [Microsoft 官方 WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/) 后再次尝试。窗口右上方的全屏按钮可切换全屏。重复打开同一程序会唤回已有窗口。
+| 平台 | 下载 | 如何启动 |
+| --- | --- | --- |
+| **Mac / macOS** · Apple Silicon 和 Intel | [下载 Mac 通用版 ZIP](https://github.com/Lionel-Coding-Lee/texas-holdem/raw/refs/heads/main/dist/macos/texas-holdem-macos-universal.zip) | 解压后在 Finder 双击 `德州扑克.app` |
+| **Web / 浏览器** · 跨平台 | [下载 Web 离线版 ZIP](https://github.com/Lionel-Coding-Lee/texas-holdem/raw/refs/heads/main/dist/web/texas-holdem-web.zip) | 解压后双击 `index.html`，无需启动服务器 |
+| **Windows x64** · Intel 和 AMD | [下载 Windows x64 版 EXE](https://github.com/Lionel-Coding-Lee/texas-holdem/raw/refs/heads/main/dist/windows/texas-holdem-windows-x64.exe) | 双击运行，适用于大多数 Windows 电脑 |
+| **Windows ARM64** · 骁龙等 ARM 设备 | [下载 Windows ARM64 版 EXE](https://github.com/Lionel-Coding-Lee/texas-holdem/raw/refs/heads/main/dist/windows/texas-holdem-windows-arm64.exe) | 双击运行，适用于 Windows on ARM |
 
-Windows 首次启动会在当前用户的 `%LOCALAPPDATA%\TexasHoldemOffline` 下准备运行文件，`Profile` 目录保存独立窗口的牌局和偏好。替换或移动可执行文件不会改动存档。浏览器和独立窗口的存档互相独立。
+已经下载整个项目的用户可以直接从 [dist/](dist/) 选择平台，打开 [Mac 应用所在目录](dist/macos/)、[Web 单文件页面](dist/web/index.html) 或 [Windows 程序所在目录](dist/windows/)。
 
-**Mac 用户**可以直接双击项目根目录的 `德州扑克.app`。它是 Intel 和 Apple Silicon 通用应用，使用本机临时签名，未经 Apple 公证。
+### Mac 版
 
-**浏览器用户**可以直接打开 [index.html](index.html)。单个文件包含游戏逻辑、图像和音效，无需启动服务器。复制到其他电脑时只需带上这个文件。
+支持 macOS 12 及以上版本。GitHub 会把 `德州扑克.app` 显示为文件夹，表格中的 ZIP 包含整个应用。解压后可将应用拖到「应用程序」目录。当前版本使用本机临时签名，未经 Apple 公证。
 
-![Mac 版牌桌](assets/preview.png)
+### Web 版
+
+`index.html` 已包含游戏逻辑、图像、音效和本地求解器，可用桌面或手机浏览器打开。GitHub 文件页显示源码，下载上方 Web 压缩包即可离线游玩。请固定文件位置并使用同一浏览器继续存档。
+
+### Windows 版
+
+适用于 Windows 10 1607 及以后版本或 Windows 11。两个版本均使用普通用户权限，未进行代码签名。独立窗口使用 Microsoft Edge WebView2 运行时。若未安装或启动失败，可以选择用默认浏览器打开内置离线版，或安装 [Microsoft 官方 WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/) 后重试。
+
+![八人牌桌](assets/preview.png)
 
 ## 开局和模式
 
@@ -59,7 +69,10 @@ Windows 首次启动会在当前用户的 `%LOCALAPPDATA%\TexasHoldemOffline` �
 
 点自己的头像可看战绩和最近 40 手的筹码走势，点对手头像可查看其风格和表现。牌局记录保留十圈赛整场或淘汰赛当前手及最近 40 手，包含行动、公开牌、最佳五张和各池分配。净额为获分筹码与退回之和减去投入，再加鱿鱼赏金净收付。
 
-每次行动后自动保存到本机。应用和浏览器使用独立存档。浏览器版请用同一浏览器、同一路径继续。隐私模式、禁用存储、清除站点数据或移动文件都可能让浏览器无法恢复存档。
+每次行动后自动保存到本机。Mac、Windows 独立窗口和浏览器的存档各自独立，不会跨设备同步。
+
+- **Web** 的存档与浏览器及文件路径有关。原来从项目根目录打开 `index.html` 的玩家，若在新位置看不到旧进度，可以将新版页面复制回原路径并使用原浏览器打开。隐私模式、禁用存储或清除站点数据也可能影响恢复。
+- **Windows** 首次启动会在 `%LOCALAPPDATA%\TexasHoldemOffline` 下准备运行文件，`Profile` 目录保存牌局和偏好。替换或移动可执行文件不会改动存档。
 
 旧版存档继续按原来的淘汰赛规则进行。只有确认新开局后才会清空本场记录。旧档可能未保留 40 手以前的出局记录，这种情况下无法比较同手出局者的手前筹码，默认并列。
 
@@ -77,25 +90,41 @@ Windows 首次启动会在当前用户的 `%LOCALAPPDATA%\TexasHoldemOffline` �
 
 编辑金额时按回车只结束编辑。除快捷键外，游戏内的「牌型指南」还提供十种牌型示例、下注及摊牌规则。
 
-## 开发与验证
+## 交付目录
 
-开发可使用 Node.js 22 或更新版本。改动 `src/` 后请重新构建。游戏运行时无需 Node.js。
+所有玩家可用的文件都放在 [dist/](dist/) 下。`mac/`、`windows/` 是桌面端源码，`build/` 仅用于临时文件和编译缓存。
 
-```sh
-npm ci
-npm test
-npm run build
-npm run smoke
-npm run mac
-npm run win
-npm run verify:win
-npm run smoke:win
+```text
+dist/
+├── macos/
+│   ├── 德州扑克.app/
+│   └── texas-holdem-macos-universal.zip
+├── web/
+│   ├── index.html
+│   └── texas-holdem-web.zip
+└── windows/
+    ├── texas-holdem-windows-x64.exe
+    └── texas-holdem-windows-arm64.exe
 ```
 
-- `npm test` 检查牌型、短全下、边池、平分、盲注轮转、电脑决策和存档恢复等，包含全部 2,598,960 种五张牌组合。
-- `npm run build` 生成自包含的 `index.html`。素材由内置图像生成工具绘制，[素材说明](assets/README.md) 保留了生成提示词。
-- `npm run smoke` 使用 Playwright 离线打开游戏，验证实际操作和不同窗口尺寸。macOS 默认使用本机 Chrome，其他系统可先安装 Playwright Chromium，或通过 `CHROME_PATH` 指定浏览器可执行文件。设置 `CAPTURE=1` 可将界面截图输出到 `build/`。
-- `npm run mac` 会先打包网页，再用 macOS 命令行开发工具编译 Swift 和 WebKit 外壳、制作图标并检查签名。
-- `npm run win` 在 macOS 上也能交叉编译 x64 和 ARM64 免安装版。初次构建会下载锁定版本的 Zig 0.14.1 和 [WebView2 SDK 1.0.3485.44](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3485.44)，校验后缓存于 `build/windows/`。可用环境变量 `ZIG` 指定已有编译器。程序将游戏页面、微软提供的加载器、图标、清单和许可说明打包为 Windows 资源。执行 `node windows/icon.js` 可重新生成图标。
-- `npm run verify:win` 校验两个可执行文件的 PE 结构、资源、依赖和内嵌页面。`npm run smoke:win` 提取打包后的游戏，在离线 Chromium 中测试虚拟主机和浏览器回退这两种加载方式。原生窗口仍需在对应的 Windows 设备上验证。
+## 开发与验证
+
+建议使用 Node.js 22 或更新版本。首次运行 `npm ci` 安装构建依赖。在装有命令行开发工具的 Mac 上执行 `npm run dist`，即可构建三个平台并校验交付件。
+
+| 命令 | 用途 |
+| --- | --- |
+| `npm run build` | 生成 `dist/web/index.html` 及 Web 下载包 |
+| `npm run mac` | 先构建网页，再编译通用 Mac 应用、检查签名并生成 ZIP |
+| `npm run win` | 先构建网页，再交叉编译 Windows x64 与 ARM64 程序 |
+| `npm run verify:dist` | 核对 README 下载路径、两个 ZIP 及各平台内嵌的游戏内容 |
+| `npm run verify:win` | 校验 Windows 可执行文件的 PE 结构、资源和依赖 |
+| `npm test` | 检查牌型、下注、边池、电脑决策、鱿鱼结算与存档，包含全部 2,598,960 种五张牌组合 |
+| `npm run smoke` | 用 Playwright 离线测试 Web 版操作和不同窗口尺寸 |
+| `npm run smoke:win` | 提取两份 EXE 的内嵌页面，在离线 Chromium 中测试虚拟主机及浏览器回退流程 |
+
+界面测试在 macOS 上默认使用本机 Chrome。其他系统可先安装 Playwright Chromium，或通过 `CHROME_PATH` 指定浏览器可执行文件。设置 `CAPTURE=1` 可将截图输出到 `build/`。Windows 原生窗口需在对应设备上验证。
+
+首次构建 Windows 版会下载锁定版本的 Zig 0.14.1 和 [WebView2 SDK 1.0.3485.44](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3485.44)，校验后缓存于 `build/windows/`。可用环境变量 `ZIG` 指定已有编译器。执行 `node windows/icon.js` 可重新生成 Windows 图标。
+
+- [素材说明](assets/README.md) 保留了内置图像生成工具使用的提示词。
 - [引擎接口](ENGINE.md) 介绍了数据结构和合法动作。游戏界面、单局状态、电脑决策和评牌逻辑均位于 `src/`。

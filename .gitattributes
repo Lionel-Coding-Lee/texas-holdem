@@ -1,7 +1,8 @@
 # Keep the offline page, native resources and signatures byte-identical on checkout.
 * text=auto eol=lf
-*.app/** -text
+**/*.app/** -text
 *.exe binary
+*.zip binary
 *.icns binary
 *.ico binary
 *.png binary

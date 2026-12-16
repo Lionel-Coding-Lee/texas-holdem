@@ -1,11 +1,23 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-product="德州扑克.app"
-if [[ ! -s index.html ]]; then
-  echo '请先运行 npm run build 生成 index.html。' >&2
+web="dist/web/index.html"
+out="dist/macos"
+name="德州扑克.app"
+product="$out/$name"
+archive="$out/texas-holdem-macos-universal.zip"
+if [[ ! -s "$web" ]]; then
+  echo "请先运行 npm run build 生成 $web。" >&2
   exit 1
 fi
+mkdir -p "$out"
+if [[ -e "$product" || -L "$product" ]]; then
+  # Only replace an existing build of this game.
+  [[ -d "$product" && ! -L "$product" ]] || exit 1
+  id="$(plutil -extract CFBundleIdentifier raw "$product/Contents/Info.plist")"
+  [[ "$id" == local.texasholdem.table ]] || exit 1
+fi
+[[ ! -L "$archive" && ( ! -e "$archive" || -f "$archive" ) ]] || exit 1
 
 work="$(mktemp -d -t texas-holdem-build)"
 cleanup() {
@@ -15,12 +27,12 @@ cleanup() {
   rm -rf "$work"
 }
 trap cleanup EXIT
-bundle="$work/$product"
+bundle="$work/$name"
 bin="$bundle/Contents/MacOS"
 resources="$bundle/Contents/Resources"
 mkdir -p "$bin" "$resources" "$work/Table.iconset"
 cp -X mac/Info.plist "$bundle/Contents/"
-cp -X index.html "$resources/"
+cp -X "$web" "$resources/"
 xcrun swift mac/Icon.swift "$work/Table.iconset"
 iconutil -c icns "$work/Table.iconset" -o "$resources/Table.icns"
 for arch in arm64 x86_64; do
@@ -31,11 +43,30 @@ xcrun lipo -create "$work/arm64" "$work/x86_64" -output "$bin/TexasHoldem"
 codesign --force --sign - --timestamp=none "$bundle"
 codesign --verify --strict --all-architectures "$bundle"
 
-if [[ -e "$product" ]]; then
-  # Only replace an existing build of this game.
-  id="$(plutil -extract CFBundleIdentifier raw "$product/Contents/Info.plist")"
-  [[ "$id" == local.texasholdem.table && ! -L "$product" ]] || exit 1
-  mv "$product" "$work/previous.app"
+# Use macOS bsdtar to mark Chinese filenames as UTF-8, even for non-Mac
+# extractors. Normalize dates only in the ZIP staging copy.
+mkdir "$work/package"
+ditto --norsrc --noextattr --noacl "$bundle" "$work/package/$name"
+(
+  cd "$work/package"
+  export TZ=UTC LC_ALL=en_US.UTF-8
+  find "$name" -exec touch -t 200101010000.00 {} +
+  COPYFILE_DISABLE=1 /usr/bin/tar --format zip --options zip:hdrcharset=UTF-8 \
+    --no-mac-metadata --no-xattrs --no-acls --no-fflags --uid 0 --gid 0 \
+    -cf "$work/release.zip" "$name"
+)
+ditto -x -k "$work/release.zip" "$work/check"
+test -x "$work/check/$name/Contents/MacOS/TexasHoldem"
+codesign --verify --strict --all-architectures "$work/check/$name"
+
+# Keep unchanged artifacts in place on repeated builds.
+if [[ ! -x "$product/Contents/MacOS/TexasHoldem" ]] || ! diff -qr "$bundle" "$product" >/dev/null; then
+  if [[ -e "$product" ]]; then
+    mv "$product" "$work/previous.app"
+  fi
+  mv "$bundle" "$product"
 fi
-mv "$bundle" "$product"
-echo "已构建 $product"
+if ! cmp -s "$work/release.zip" "$archive"; then
+  mv "$work/release.zip" "$archive"
+fi
+echo "已构建 $product 和 $archive"

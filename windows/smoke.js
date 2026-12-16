@@ -4,10 +4,11 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { windowsTargets } from '../scripts/artifacts.js'
 
 process.chdir(fileURLToPath(new URL('..',import.meta.url)))
 mkdirSync('build/windows',{recursive:true})
-for (const [arch, exe] of [['x64','德州扑克.exe'],['arm64','德州扑克-ARM64.exe']]) {
+for (const {arch, exe} of windowsTargets) {
   const page = 'build/windows/游戏页面-'+arch+'.html'
   execFileSync(process.execPath,['windows/verify.js',exe,arch,page],{stdio:'inherit'})
   const origin = arch==='x64' ? 'https://table.holdem.example/index.html' : ''

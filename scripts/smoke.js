@@ -6,10 +6,11 @@ import assert from 'node:assert/strict'
 import { step, newSession, startNext, ended } from '../src/session.js'
 import { act, advance } from '../src/engine.js'
 import { DECK } from '../src/evaluator.js'
+import { webPage } from './artifacts.js'
 
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } :
   existsSync('/Applications/Google Chrome.app') ? { channel:'chrome' } : {})
-const htmlFile = resolve(process.env.HOLDEM_TEST_PAGE || 'index.html')
+const htmlFile = resolve(process.env.HOLDEM_TEST_PAGE || webPage)
 const localOrigin = process.env.HOLDEM_TEST_ORIGIN
 const testPage = localOrigin || pathToFileURL(htmlFile).href
 const page = await browser.newPage({viewport:{ width:1280,height:820 }})

@@ -1,10 +1,11 @@
-// node windows/verify.js <exe> [x64|arm64] [extracted.html]
+// node windows/verify.js [<exe> [x64|arm64] [extracted.html]]
 // Static verification only. Layouts and RVA conventions follow
 // https://learn.microsoft.com/en-us/windows/win32/debug/pe-format
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { webPage, windowsTargets } from '../scripts/artifacts.js'
 
 function check(value, message) {
   if (!value) throw new Error(message)
@@ -115,10 +116,10 @@ function verify(exe, arch, output, ...extra) {
     '用法 node windows/verify.js <exe路径> [x64|arm64] [页面输出路径]')
   const pe = readPE(readFileSync(exe), arch)
   const resource = readResources(pe)
-  const source = fileURLToPath(new URL('../index.html', import.meta.url))
+  const source = fileURLToPath(new URL('../'+webPage, import.meta.url))
   const index = readFileSync(source)
   const pages = resource(10, 101)
-  check(pages.every(page => page.equals(index)), '资源 10/101 与根目录 index.html 不一致')
+  check(pages.every(page => page.equals(index)), '资源 10/101 与 '+webPage+' 不一致')
   // These hashes are for Microsoft's original DLLs in the pinned NuGet SDK.
   const expected = {
     x64: '4cd3ffd5f52122432b6537b360c2317f96650928c927bb3caa59d5807da573a9',
@@ -157,7 +158,9 @@ function verify(exe, arch, output, ...extra) {
 }
 
 try {
-  verify(...process.argv.slice(2))
+  if (process.argv.length === 2) {
+    for (const {exe,arch} of windowsTargets) verify(fileURLToPath(new URL('../'+exe, import.meta.url)),arch)
+  } else verify(...process.argv.slice(2))
 } catch (error) {
   console.error('Windows 打包校验失败，' + error.message)
   process.exitCode = 1
