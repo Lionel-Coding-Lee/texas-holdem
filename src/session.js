@@ -6,6 +6,7 @@ import { initCash, replenished, startingCash, topUp, validCash } from './cash.js
 import { beginBook, trackSettled, restoreBook, finishMatch } from './career.js'
 import { assess } from './study.js'
 import { makeReads } from './adaptive.js'
+import { AUTO_TAG, pack, parseData, unpack } from './save-codec.js'
 
 export const ORBIT_LIMIT = 10
 export const defaults = {
@@ -15,6 +16,7 @@ export const defaults = {
 }
 export const preferences = { speed: 'normal', sound: true, fourColor: false, hud: false }
 const names = ['你', '洛奇', '阿奇', '泰格', '米娅', '大熊', '雷欧', '小鹿']
+export const seatNames = Object.freeze(names.slice())
 const levels = [10, 15, 25, 40, 60, 100, 150, 250, 400, 600, 1000, 1500, 2000, 3000, 5000]
 const storageKey = 'holdem.single.v1'
 const timed = ['classic', 'squid', 'short', 'bomb', 'double']
@@ -211,7 +213,16 @@ export function step(session, userAction) {
 
 export function save(session) {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(session))
+    const json = JSON.stringify(session)
+    if (json.length < 384 * 1024) {
+      try {
+        localStorage.setItem(storageKey, json)
+        return true
+      } catch {
+        // A compact representation can still fit on a device near quota.
+      }
+    }
+    localStorage.setItem(storageKey, pack(json, AUTO_TAG))
     return true
   } catch {
     return false
@@ -313,9 +324,10 @@ function validProgress(game, options) {
     squid.counts.reduce((sum, n) => sum + n, squid.remaining) === squid.total
 }
 
-export function load() {
+// Migrate an isolated, freshly parsed object. This never reads or writes
+// storage, so importing a backup can be previewed before replacing a game.
+export function restoreSession(data) {
   try {
-    const data = JSON.parse(localStorage.getItem(storageKey))
     if (!data) return null
     const { game, stats, options, past, prefs } = data
     if (options.mode === undefined) migrateLegacy(data)
@@ -330,6 +342,17 @@ export function load() {
     legalActions(game)
     restoreBook(data, ended(game) ? standings(game) : null)
     return data
+  } catch {
+    return null
+  }
+}
+
+export function load() {
+  try {
+    const raw = localStorage.getItem(storageKey)
+    if (!raw) return null
+    const json = raw.startsWith(AUTO_TAG + '.') ? unpack(raw, AUTO_TAG) : raw
+    return restoreSession(parseData(json))
   } catch {
     return null
   }

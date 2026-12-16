@@ -85,6 +85,7 @@ export function settings({ prefs }, draft, tab='new') {
   return frame('游戏设置', `<div class="tabs">
     <button class="${personal?'':'chosen'}" data-do="new-tab">新牌局</button>
     <button class="${personal?'chosen':''}" data-do="prefs-tab">游戏偏好</button>
+    <button data-do="save-home">存档管理</button>
   </div>
   <div class="scroll">${personal?`
     ${pref('出牌速度','speed',[['slow','慢速'],['normal','标准'],['fast','快速']])}

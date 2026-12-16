@@ -7,6 +7,7 @@ import { step, newSession, startNext, ended } from '../src/session.js'
 import { act, advance } from '../src/engine.js'
 import { DECK } from '../src/evaluator.js'
 import { webPage } from './artifacts.js'
+import { AUTO_TAG, unpack } from '../src/save-codec.js'
 
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } :
   existsSync('/Applications/Google Chrome.app') ? { channel:'chrome' } : {})
@@ -23,7 +24,10 @@ page.on('request',r=>{ if (r.url()!==localOrigin && /^https?:/.test(r.url())) fa
 page.setDefaultTimeout(10000)
 const cmd = what => page.locator('[data-do="'+what+'"]').first()
 const click = what => cmd(what).click()
-const state = () => page.evaluate(()=>JSON.parse(localStorage.getItem('holdem.single.v1')))
+const state = async () => {
+  const text=await page.evaluate(()=>localStorage.getItem('holdem.single.v1'))
+  return JSON.parse(text.startsWith(AUTO_TAG+'.')?unpack(text,AUTO_TAG):text)
+}
 const snap = async name=>{
   if (!process.env.CAPTURE) return
   mkdirSync('build',{recursive:true})

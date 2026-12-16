@@ -2,6 +2,7 @@
 @import "./statistics.css";
 @import "./study.css";
 @import "./variants.css";
+@import "./save-panel.css";
 :root{
   color-scheme:dark;
   --ink:#081015;

@@ -7,6 +7,7 @@ import { reviewController } from './replay-panel.js'
 import { $, draw, dock, header, showAmount, place } from './table.js'
 import { frame, settings, help, profile, historyPanel, restart, ranking, analysisPanel, record } from './panels.js'
 import { statsBody } from './statistics.js'
+import { saveController } from './save-panel.js'
 import { unlock, play } from './audio.js'
 
 let session = load() || newSession()
@@ -21,6 +22,7 @@ let simulating=false
 let opener
 const overlay = $('#overlay')
 const reviews = reviewController(panel,()=>session)
+const backups = saveController(panel,()=>session,applyBackup,toast)
 const modalOpen = () => !overlay.hidden
 const sound = kind => { if (session.prefs.sound) play(kind) }
 const clamp = (n,min,max) => Math.max(min, Math.min(n,max))
@@ -179,6 +181,14 @@ function reset(options) {
   refresh(true)
   sound('deal')
 }
+function applyBackup({session:restored}) {
+  if(!save(restored)) throw Error('本地空间不足，未替换当前进度。')
+  close(false)
+  session=restored
+  game=session.game
+  refresh(true)
+  toast('已载入第 '+game.handNo+' 手')
+}
 async function fullscreen() {
   try {
     if (window.webkit?.messageHandlers?.toggleFullScreen) window.webkit.messageHandlers.toggleFullScreen.postMessage(null)
@@ -193,6 +203,7 @@ function statistics(keep=false) {
   panel(frame('战绩中心',statsBody(session,statsTab,handKey),'statistics','graph'),keep)
 }
 function handle(cmd,data={}) {
+  if (cmd.startsWith('save-')) return backups.command(cmd,data)
   if (cmd.startsWith('re-')) return reviews.command(cmd,data)
   switch (cmd) {
     case 'stats': statsTab='overall'; handKey=''; return statistics()
@@ -299,6 +310,7 @@ overlay.addEventListener('toggle',e=>{
 },true)
 document.addEventListener('pointerdown',unlock)
 overlay.addEventListener('change',e=>{
+  if (e.target.id==='save-file') return backups.file(e.target)
   if (e.target.id==='replay-step') reviews.command('re-jump',{at:+e.target.value})
 })
 document.addEventListener('click', e=>{
