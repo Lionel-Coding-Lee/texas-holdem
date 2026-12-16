@@ -1,5 +1,8 @@
-import { act, advance } from './engine.js'
+import { act, advance, replayRules } from './engine.js'
+import { deckFor } from './evaluator.js'
 import { awardSquid } from './squid.js'
+import { initHunter, awardHunter } from './hunter.js'
+import { initCash, settleCash } from './cash.js'
 import { makeReads } from './adaptive.js'
 
 // Input is a public snapshot, never the live engine. Index i means exactly
@@ -22,28 +25,29 @@ function requireValid(condition, message) {
   if (!condition) throw new RangeError('无法重放牌谱，' + message)
 }
 
-function visibleCards(cards, count, seen) {
+function visibleCards(cards, count, available) {
   requireValid(Array.isArray(cards) && cards.length === count, '缺少已公开的牌')
   return cards.map(card => {
-    requireValid(typeof card === 'string' && /^[2-9TJQKA][shdc]$/.test(card) && !seen.has(card), '牌面有误')
-    seen.add(card)
+    requireValid(available.delete(card), '牌面有误')
     return card
   })
 }
 
-function opening(hand, seen) {
+function opening(hand, available) {
   const { dealer, sb, bb, smallBlind, bigBlind, ante, mode, orbit, orbitLimit, handNo } = hand
+  const { runTwice = false, straddle = false, bombBB = 5 } = hand
   const players = hand.players.map(({ id, name, startingStack: stack }, i) => {
     requireValid(id === i && Number.isSafeInteger(stack) && stack >= 0, '缺少手前筹码')
     return {
       id, name, stack, out: stack === 0, folded: false, allIn: false,
-      cards: id === 0 && stack ? visibleCards(hand.players[0].cards, 2, seen) : [],
+      cards: id === 0 && stack ? visibleCards(hand.players[0].cards, 2, available) : [],
       committed: 0, bet: 0, lastFaced: null, lastAction: null,
     }
   })
   requireValid(sb !== bb && [dealer, sb, bb].every(id => players[id]?.stack > 0), '庄位或盲位有误')
   const state = {
     handNo, mode, orbit, orbitLimit, dealer, sb, bb, smallBlind, bigBlind, ante, players,
+    runTwice, straddle, bombBB, straddler: null, board2: mode === 'double' ? [] : null, sharedCount: 0,
     actor: null, street: 'preflop', currentBet: 0, minRaise: bigBlind,
     pot: 0, board: [], history: [], result: null,
   }
@@ -52,6 +56,11 @@ function opening(hand, seen) {
     state.startingPendingDealers = hand.startingPendingDealers.slice()
     state.pendingDealers = state.startingPendingDealers.slice()
   }
+  if (mode === 'hunter') {
+    requireValid(hand.startingHunter?.points?.length === players.length, '缺少手前悬赏积分')
+    initHunter(state, hand.startingHunter.points)
+  }
+  if (mode === 'cash') initCash(state, hand.startingCash?.buyIns)
   if (mode === 'squid') {
     const fish = hand.startingSquid
     requireValid(fish?.counts?.length === players.length, '缺少手前鱿鱼状态')
@@ -63,95 +72,52 @@ function opening(hand, seen) {
 
 const inHand = p => !p.out && !p.folded
 
-// Between streets nobody has acted yet. Once action starts, the live engine
-// handles all subsequent turns, minimum raises and short all-ins.
-function openBetting(state) {
-  const live = state.players.filter(inHand)
-  const active = live.filter(p => !p.allIn)
-  if (active.length < 2) {
-    state.currentBet = Math.max(...live.map(p => p.bet))
-    state.actor = active.length && active[0].bet < state.currentBet ? active[0].id : null
-    return
-  }
-  const pre = state.street === 'preflop'
-  state.currentBet = pre ? state.bigBlind : 0
-  const after = pre ? state.bb : state.dealer
-  state.actor = (active.find(p => p.id > after) ?? active[0]).id
-}
+// Live play and replay use the same transitions. Rebuild the split from
+// previous action, never from the final board or the stored shared count.
+const { forcedPosts, post, openPreflop, dealSpec, dealStreet } = replayRules
 
-// Compute the posting order from opening stacks. Looking one record ahead
-// to find the first voluntary action would leak the actual decision.
-function forcedPosts({ players, ante, sb, bb, smallBlind, bigBlind }) {
-  const posts = []
-  if (ante) {
-    for (const p of players) if (!p.out) posts.push(['ante', p.id, Math.min(ante, p.stack)])
-  }
-  for (const [type, id, blind] of [['sb', sb, smallBlind], ['bb', bb, bigBlind]]) {
-    const amount = Math.min(blind, players[id].stack - ante)
-    if (amount > 0) posts.push([type, id, amount])
-  }
-  return posts
-}
-
-function post(state, [type, player, amount]) {
-  const p = state.players[player]
-  p.stack -= amount
-  p.committed += amount
-  if (type !== 'ante') p.bet += amount
-  p.allIn = p.stack === 0
-  state.pot += amount
-  state.currentBet = Math.max(state.currentBet, p.bet)
-  const action = { street: 'preflop', type, player, amount, to: p.bet, allIn: p.allIn }
-  if (type !== 'ante' || p.allIn) p.lastAction = action
-  state.history.push(action)
-}
-
-function deal(state, action, seen) {
-  const street = { preflop: 'flop', flop: 'turn', turn: 'river' }[state.street]
+function deal(state, action, available) {
+  const { street, count, twice } = dealSpec(state)
   requireValid(street && street === action.street && state.actor === null &&
     state.players.filter(inHand).length > 1, '发牌顺序有误')
-  const cards = visibleCards(action.cards, street === 'flop' ? 3 : 1, seen)
-  state.board.push(...cards)
-  state.street = street
-  state.history.push({ street, type: 'deal', cards })
-  state.minRaise = state.bigBlind
-  for (const p of state.players) {
-    p.bet = 0
-    p.lastFaced = p.lastAction = null
-  }
-  openBetting(state)
+  requireValid(twice === ('cards2' in action), '公共牌面数有误')
+  const cards = visibleCards(action.cards, count, available)
+  const cards2 = twice ? visibleCards(action.cards2, count, available) : null
+  dealStreet(state, cards, cards2)
 }
 
-function settle(state, hand, seen) {
+function settle(state, hand, available) {
   const live = state.players.filter(inHand)
   const showdown = live.length > 1
   requireValid(hand.result?.showdown === showdown && state.actor === null &&
     (!showdown || state.street === 'river'), '尚未到达结算')
   if (showdown) {
     for (const p of live) {
-      if (p.id !== 0) p.cards = visibleCards(hand.players[p.id].cards, 2, seen)
+      if (p.id !== 0) p.cards = visibleCards(hand.players[p.id].cards, 2, available)
     }
   }
   // Only the settlement branch of advance() runs here. It needs neither a
   // shuffled deck nor guessed hole cards, even when there are side pots.
   advance(state)
   awardSquid(state)
+  awardHunter(state)
+  if (state.cash) settleCash(state, hand)
   requireValid(state.result.payouts.every((n, i) => n === hand.result.payouts[i]), '结算金额不符')
 }
 
 export function replayAt(hand, index = 0) {
   const length = hand.history.length
   requireValid(Number.isInteger(index) && index >= 0 && index <= length + 1, '步骤超出范围')
-  const seen = new Set()
-  const state = opening(hand, seen)
+  const available = new Set(deckFor(hand.mode))
+  const state = opening(hand, available)
   const posts = forcedPosts(state)
   for (let i = 0; i < index && i < length; i++) {
     const event = hand.history[i]
     if (i < posts.length) {
       post(state, posts[i])
-      if (i + 1 === posts.length) openBetting(state)
+      if (i + 1 === posts.length) openPreflop(state)
     } else if (event.type === 'deal') {
-      deal(state, event, seen)
+      deal(state, event, available)
       continue
     } else {
       requireValid(decisions.has(event.type) && state.actor === event.player, '行动顺序有误')
@@ -160,6 +126,6 @@ export function replayAt(hand, index = 0) {
     const actual = state.history[i]
     requireValid(Object.keys(actual).every(key => actual[key] === event[key]), '下注记录不符')
   }
-  if (index > length) settle(state, hand, seen)
+  if (index > length) settle(state, hand, available)
   return state
 }

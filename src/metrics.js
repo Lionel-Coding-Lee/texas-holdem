@@ -28,7 +28,8 @@ function threeBetDecision(hand, player, pre, net) {
   const target = pre[open].to
   const prior = pre.slice(0, reply)
   const limped = prior.some(a => a.player === id && a.type === 'call')
-  if (limped && target - hand.bigBlind < hand.bigBlind) return null
+  const liveBlind = hand.straddler==null ? hand.bigBlind : 2*hand.bigBlind
+  if (limped && target - liveBlind < liveBlind) return null
   const ante = prior.find(a => a.player === id && a.type === 'ante')?.amount ?? 0
   // End-of-hand game stacks already include payouts and squid transfers.
   // Legacy snapshots have neither stack field; all-in calls are still known.

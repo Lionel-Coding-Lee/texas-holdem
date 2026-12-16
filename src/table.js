@@ -9,14 +9,16 @@ const format = new Intl.NumberFormat('en-US')
 export const fmt = n => format.format(n)
 export const signed = n => (n > 0 ? '+' : '') + fmt(n)
 export const streetName = { preflop: '翻牌前', flop: '翻牌', turn: '转牌', river: '河牌' }
-export const actionName = { ante:'前注', sb: '小盲', bb: '大盲', fold: '弃牌', call: '跟注', check: '过牌', bet: '下注', raise: '加注' }
-export const modeName = { classic:'经典赛', squid:'鱿鱼游戏', knockout:'淘汰赛' }
+export const actionName = { ante:'前注', straddle:'抓盲',bomb:'底注',sb: '小盲', bb: '大盲', fold: '弃牌', call: '跟注', check: '过牌', bet: '下注', raise: '加注' }
+export const modeName = { classic:'经典赛', squid:'鱿鱼游戏', knockout:'淘汰赛',cash:'现金桌',short:'短牌',hunter:'猎人赛',bomb:'底注翻牌',double:'双牌面' }
+export const byOrbit = mode => !['cash','knockout','hunter'].includes(mode)
+export const modeIcon = mode => ({classic:'cards',knockout:'trophy',cash:'coins'})[mode]||mode
 export function finalTitle(g) {
   const ranking = standings(g)
   const myRank = ranking.find(p=>p.id===0).rank
   const winners = ranking.filter(p=>p.rank===1)
   if (myRank===1) return winners.length>1?'你并列第一':'你赢得了整场牌局'
-  const leader = g.mode==='knockout' && ranking[1].stack>0 ? '你已出局' :
+  const leader = !byOrbit(g.mode) && !g.cash && ranking[1].stack>0 ? '你已出局' :
     winners.length>1?'多人并列第一':winners[0].name+'夺冠'
   return leader+' · 你排名第 '+myRank
 }
@@ -25,7 +27,9 @@ export const place = (g,id) => seats[g.players.length][id]
 export const nameOf = (g,id) => g.players[id].name
 export const net = (g,id=0) => g.result.payouts[id] - g.players[id].committed + (g.result.squid?.delta[id] ?? 0)
 export const collected = (g,id) => g.result.payouts[id] - g.result.refunds[id]
-export const avatar = id => `<span class="portrait"><span class="animal animal-${id}"></span></span>`
+let heroSkin=0
+export const portrait = id => `<span class="portrait"><span class="animal animal-${id}"></span></span>`
+export const avatar = id => portrait(id===0?heroSkin:id===heroSkin?0:id)
 export const $ = selector => document.querySelector(selector)
 const dom = new Map()
 function patch(selector, html, force=false) {
@@ -42,9 +46,9 @@ export function header({game:g,prefs}) {
   patch('#header', `<div class="topbar">
     <div class="brand">${logo}<div><h1>德州扑克</h1><div>TEXAS HOLD’EM</div></div></div>
     <div class="metadata">
-      <button class="mode" data-do="ranking" aria-label="查看本场排名" title="${modeName[g.mode]} · 查看排名">${icon(g.squid?'squid':'trophy')}<b>${g.mode==='knockout'?'淘汰赛':g.orbit+' / '+g.orbitLimit+' 圈'}</b></button>
+      <button class="mode" data-do="ranking" aria-label="查看本场排名" title="${modeName[g.mode]} · 查看排名">${icon(g.mode==='classic'?'trophy':modeIcon(g.mode))}<b>${byOrbit(g.mode)?g.orbit+' / '+g.orbitLimit+' 圈':modeName[g.mode]}</b></button>
       <span class="hand-number">${icon('cards')}第 <b>${g.handNo}</b> 手</span>
-      <span class="stakes">${icon('coins')}<span>盲注</span><b>${fmt(g.smallBlind)} / ${fmt(g.bigBlind)}</b>${g.ante?'<small>前注 '+g.ante+'</small>':''}</span>
+      <span class="stakes">${icon('coins')}${g.mode==='bomb'?'<b>底注 '+fmt(g.bombBB*g.bigBlind)+'</b>':'<span>盲注</span><b>'+fmt(g.smallBlind)+' / '+fmt(g.bigBlind)+'</b>'}${g.ante?'<small>前注 '+g.ante+'</small>':''}</span>
     </div>
     <nav>
       <button class="start-table" data-do="new" title="选择模式与开新局" aria-label="选择模式与开新局">${icon('plus')}<span>新牌局</span></button>
@@ -83,7 +87,7 @@ function opponent(p,g,show,metrics) {
   const active = p.id === g.actor
   const state = p.out ? '出局' : p.folded ? '弃牌' : ''
   const faces = show && !lost
-  const best = g.result?.hands[p.id]?.best ?? []
+  const best = winningCards(g,p.id)
   const position = place(g,p.id)
   return `<button class="seat pos-${position}${active?' active':''}${lost?' inactive':''}${won?' won':''}" data-do="profile" data-id="${p.id}" title="${p.name} · ${botStyle(p.id)}">
     <span class="pair${faces?' open':''}">${lost?`<span>${state}</span>`:faces?p.cards.map(c=>card(c,won&&best.includes(c)?'best':'')).join(''):back+back}</span>
@@ -91,6 +95,7 @@ function opponent(p,g,show,metrics) {
     <span class="plate"><strong>${p.name}</strong><span>${coin}${fmt(p.stack)}</span></span>
     ${g.dealer===p.id?dealer:''}
     ${squidBadge(p,g)}
+    ${g.hunter?.points[p.id]?`<span class="catch hunt-badge">${icon('hunter')}${g.hunter.points[p.id]}</span>`:''}
     ${metrics&&!p.out?hud(metrics):''}
     ${won?`<span class="win-tag">${icon('trophy')}${fmt(collected(g,p.id))}</span>`:active?'<span class="thinking"><i></i><i></i><i></i></span>':''}
   </button>${wager(p,g)}`
@@ -105,47 +110,63 @@ export function handDescription(hand) {
 export function handName(g) {
   const me = g.players[0]
   if (me.out) return '观战中'
-  return handDescription(evaluate([...me.cards,...g.board]))
+  const describe=board=>handDescription(evaluate([...me.cards,...board],g.mode))
+  return g.board2?.length ? [g.board,g.board2].map(b=>evaluate([...me.cards,...b],g.mode).name).join(' / ') : describe(g.board)
+}
+
+function winningCards(g,id) {
+  if (!g.result?.showdown) return []
+  if (!g.result.hands2) return g.result.hands[id]?.best || []
+  return [g.result.hands,g.result.hands2].flatMap((hands,index)=>
+    g.result.pots.some(p=>p.boards[index].winners.includes(id)) ? hands[id].best : [])
 }
 export function draw(session, fresh=false) {
   const {game:g,prefs} = session
+  heroSkin=prefs.heroAvatar||0
+  document.body.dataset.felt=prefs.felt||'auto'
+  document.body.dataset.back=prefs.back||'blue'
   document.body.classList.toggle('four-color', prefs.fourColor)
   document.body.classList.toggle('squid-mode', !!g.squid)
   document.body.classList.toggle('hud-on', !!prefs.hud)
+  document.body.dataset.mode=g.mode
+  $('.scene').classList.toggle('twin',!!g.board2)
   $('.scene').classList.toggle('crowded',g.players.length>6)
   const me = g.players[0], show = revealed(g)
-  const winner = g.result?.pots[0]?.winners[0]
-  const best = g.result?.hands[winner]?.best ?? []
-  const high = c => best.includes(c) ? 'best' : ''
   header(session)
   patch('#players', g.players.slice(1).map(p=>opponent(p,g,show,prefs.hud && session.book.career.totals[p.id])).join('') + wager(me,g),fresh)
   const total = g.pot - (g.result?.refunds.reduce((a,b)=>a+b,0) || 0)
   $('#pot').classList.toggle('large',total>=1000)
   patch('#pot', `${chips(total,g.bigBlind,true)}<span class="amount">底池 <b>${fmt(total)}</b></span>`)
   const board = $('#board')
-  for (let i=0;i<5;i++) {
-    const c = g.board[i]
-    const id = (c || '-') + high(c)
+  if (!g.board2) while(board.children.length>5)board.lastChild.remove()
+  for (let i=0;i<(g.board2?10:5);i++) {
+    const lane=i<5?0:1, pos=i%5, cards=lane?g.board2:g.board
+    const c=cards[pos], pot=g.result?.pots[0]
+    const winner=(pot?.boards?.[lane]??pot)?.winners[0]
+    const best=(lane?g.result?.hands2:g.result?.hands)?.[winner]?.best ?? []
+    const high=best.includes(c)?'best':''
+    const id = (c || '-') + high
     if (!fresh && board.children[i]?.dataset.key === id) continue
     const slot = document.createElement('div')
     slot.dataset.key = id
     slot.className = c ? 'slot' : 'slot empty'
     if (c) {
-      slot.innerHTML = card(c,high(c))
+      slot.innerHTML = card(c,high)
       if (!g.result) {
         slot.classList.add('turnover')
-        slot.style.animationDelay = 85 * (g.board.length===3?i:0) + 'ms'
+        slot.style.animationDelay = 85 * (cards.length===3?pos:0) + 55*lane + 'ms'
       }
     } else slot.innerHTML = diamond
     if (board.children[i]) board.children[i].replaceWith(slot)
     else board.append(slot)
   }
-  const label = g.result ? (g.result.showdown?'摊牌':'本手结束') : streetName[g.street]
+  const variant = g.board2&&g.mode!=='double'?'发两次':['classic','squid','knockout'].includes(g.mode)?'':modeName[g.mode]
+  const label = (variant?variant+' · ':'')+(g.result ? (g.result.showdown?'摊牌':'本手结束') : streetName[g.street])
   const fish=g.squid
   patch('#round',fish ? `<button class="shoal" data-do="ranking" title="查看鱿鱼与排名">${label}<span>${icon('squid')}${fish.remaining?'剩 '+fish.remaining+' / '+fish.total:'已结赏金'}</span>${fmt(fish.unit)} / 只</button>` : `<i></i>${diamond}<b>${label}</b>${diamond}<i></i>`)
   const won = g.result?.winners.includes(0)
   patch('#hero', me.out ? `<button class="spectating" data-do="ranking">${icon('trophy')}已出局 · 查看排名</button>` : `<div class="holding${me.folded?' folded':''}${won?' winning':''}">
-    ${me.cards.map(c=>card(c,won && g.result.hands[0]?.best.includes(c)?'best':'')).join('')}</div>
+    ${me.cards.map(c=>card(c,won && winningCards(g,0).includes(c)?'best':'')).join('')}</div>
     ${g.dealer===0?dealer:''}
     ${squidBadge(me,g)}
     ${g.actor===0?`<button class="strength strategy-link" title="查看策略分析" data-do="analysis">${handName(g)}${icon('graph')}分析</button>`
@@ -164,22 +185,27 @@ function myInfo(g) {
     <span class="user-info"><span>你 <small>${active?'<i></i>':''}${summary}</small></span>
     <strong>${coin}${fmt(me.stack)}</strong></span></button>`
 }
-function finish(g) {
+function finish(g,startingStack) {
   const {winners, showdown, hands, pots, squid} = g.result
   const first = winners[0]
   const text = winners.length===1 ? (nameOf(g,first)+'赢得 '+fmt(collected(g,first))) :
-    pots.length > 1 ? '多个底池已结算' : winners.length>3 ? winners.length+' 人平分底池' : winners.map(id=>nameOf(g,id)).join('、')+' 平分底池'
+    pots.length > 1 ? '多个底池已结算' : g.result.hands2?'两面底池已结算':winners.length>3 ? winners.length+' 人平分底池' : winners.map(id=>nameOf(g,id)).join('、')+' 平分底池'
   const outcome = ended(g)
   const eliminated = !g.players[0].stack
   const title = outcome ? finalTitle(g) : text
   const success = outcome ? standings(g).some(p=>p.id===0 && p.rank===1) : winners.includes(0)
   let detail = showdown ? handDescription(hands[first]) : '其余玩家弃牌'
+  if (g.result.hands2) detail=net(g)>=0?'双面摊牌':'双面结算'
+  if (g.hunter) detail='本手悬赏 +'+g.result.hunter.delta[0]+' · 共 '+g.hunter.points[0]+' 分'
   if (squid) {
     detail = squid.winner===null?'主池平分，未发鱿鱼':squid.remaining?nameOf(g,squid.winner)+'抓到 1 只':'赏金 '+signed(squid.delta[0])
     if (outcome && squid.remaining) detail='本批未发完，免付赏金'
   }
   const subtitle = (outcome ? text+' · ' : '') + detail + (g.players[0].out ? ' · 观战中' : ' · 本手净额 '+signed(net(g)))
-  const actions = outcome
+  const actions = g.cash&&!outcome ? `<div class="cash-actions">
+    <button class="soft" data-do="cash-out">离场</button>
+    <button class="soft" data-do="rebuy" ${g.players[0].stack>=startingStack?'disabled':''}>补充筹码</button>
+    <button class="action gold" data-do="next" ${eliminated?'disabled':''}>下一手${icon('arrow')}</button></div>` : outcome
     ? `<button class="soft" data-do="ranking">${icon('trophy')}最终排名</button><button class="action gold" data-do="again">再来一局${icon('arrow')}</button>`
     : eliminated
     ? `<button class="soft" data-do="next">继续观战</button><button class="action gold" data-do="to-end">模拟至结束${icon('fast')}</button>`
@@ -223,9 +249,9 @@ function controls(g,l) {
       <button data-do="raise" class="action gold" title="下注或加注 (R)" ${disabled(l.canRaise)}><span id="verb">加注</span><b id="raise"></b></button>
     </div>`
 }
-export function dock(g) {
+export function dock(g,startingStack) {
   const l = legalActions(g)
-  const html = g.result ? finish(g) : g.actor===0 ? controls(g,l) : waiting(g)
+  const html = g.result ? finish(g,startingStack) : g.actor===0 ? controls(g,l) : waiting(g)
   $('#dock').innerHTML = `<div class="dock-in ${g.actor===0?'playing':g.result?'settled':'watching'}">${myInfo(g)}${html}</div>`
   $('#announcer').textContent = g.actor===0 ? '轮到你，'+handName(g)+'，底池 '+fmt(g.pot) : $('#dock').textContent
 }

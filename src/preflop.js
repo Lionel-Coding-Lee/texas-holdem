@@ -3,6 +3,24 @@ import { solvePushFold } from './pushfold.js'
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi,v))
 const neutral = { range:1, aggression:.72, bluff:.15 }
+// Percentile among 630 possible short-deck pockets by heads-up showdown
+// equity. Generated locally with 100,000 random deals per class using the
+// 36-card evaluator, xorshift32 seed 0x36a159fb, row order AKQJT9876.
+const shortOrder = [
+   1,  5,  6,  8, 12, 26, 32, 38, 50,
+   7,  1,  9, 11, 15, 35, 51, 54, 66,
+  10, 17,  2, 15, 18, 35, 53, 69, 72,
+  13, 24, 23,  3, 18, 39, 52, 70, 83,
+  21, 27, 29, 31,  4, 38, 53, 70, 84,
+  33, 40, 44, 42, 46, 19, 51, 69, 83,
+  37, 57, 65, 63, 61, 59, 49, 77, 89,
+  48, 67, 82, 80, 78, 73, 87, 71, 96,
+  55, 75, 85, 94, 92, 90, 97, 99, 95,
+]
+const shortClasses = classes.filter(h => h.low < 9)
+const referenceRank = (index,mode) => mode === 'short'
+  ? shortOrder[Math.floor(index/13)*9 + index%13] : chartRank(index)
+export const pocketRank = (a,b,mode) => referenceRank(handIndex(a,b),mode)
 const positions = {
   2:['BTN/SB','BB'],
   3:['BTN','SB','BB'],
@@ -23,9 +41,13 @@ function describe({ state:g, me, effective, blind }) {
     if (!p.out) order.push(p.id)
   }
   const seats = order.length
-  const position = id => positions[seats][order.indexOf(id)]
-  const unopened = id => seats === 2 ? 78 : [0,52,48,34,27,22,19,17,15][seats-1-order.indexOf(id)]
-  const moves = g.history.filter(a => a.street === 'preflop' && !['ante','sb','bb'].includes(a.type))
+  const straddled = g.straddler != null
+  const position = id => id === g.straddler ? 'STR' : positions[seats][order.indexOf(id)]
+  const unopened = id => {
+    const acted = (seats + order.indexOf(id) - Number(straddled)) % seats
+    return seats === 2 ? 78 : [0,52,48,34,27,22,19,17,15][seats-1-acted]
+  }
+  const moves = g.history.filter(a => a.street === 'preflop' && !['ante','sb','bb','straddle','bomb'].includes(a.type))
   const bets = moves.filter(a => a.type === 'raise' || a.type === 'bet')
   const opener = bets[0]?.player, last = bets[bets.length-1]
   const callers = moves.slice(last ? moves.indexOf(last)+1 : 0).filter(a => a.type === 'call').length
@@ -34,7 +56,7 @@ function describe({ state:g, me, effective, blind }) {
   const distance = id => (g.dealer - id + g.players.length) % g.players.length
   return {
     position:position(me.id), seats, active:g.players.filter(p => !p.out && !p.folded).length,
-    round, raises, callers, depth:effective/blind, ante:(g.ante || 0)/blind,
+    round, raises, callers, depth:effective/blind, ante:(g.ante || 0)/blind, straddled,
     opener:raises ? position(opener) : null, lastRaiser:raises ? position(last.player) : null,
     inPosition:raises > 0 && distance(me.id) < distance(last.player),
     cold:raises >= 2 && !bets.some(a => a.player === me.id),
@@ -48,7 +70,8 @@ let cached
 function pushFold(ctx, spot) {
   const { state:g, me, legal, effective, blind } = ctx
   const { seats, depth, ante, voluntary } = spot
-  if (seats !== 2 || ctx.level === 'easy' || g.squid || depth <= 1 || depth > 12 ||
+  if (seats !== 2 || ctx.level === 'easy' || g.squid || g.mode === 'short' || g.board2 ||
+      g.runTwice || depth <= 1 || depth > 12 ||
       g.smallBlind >= blind) return null
   const push = me.id === g.sb && !voluntary && legal.canRaise
   const call = me.id === g.bb && voluntary === 1 && spot.raises === 1 &&
@@ -78,9 +101,13 @@ function pushFold(ctx, spot) {
 // A flat call, an isolation raise and a cold four-bet have different priors.
 // Scores are relative to folding (or checking for free), not solved chip EVs.
 function chart(ctx, spot) {
-  const { state:g, me, legal, level, blind, effective, pot, odds, bonus = 0, style = neutral } = ctx
-  const { raises, callers, depth, ante, width, seats, cold, inPosition } = spot
-  const hu = seats === 2, sb = me.id === g.sb, bb = me.id === g.bb
+  const { state:g, me, legal, level, effective, pot, odds, bonus = 0, style = neutral } = ctx
+  const { raises, callers, width, seats, cold, inPosition, straddled } = spot
+  // Keep displayed depths in actual BB, but size the opening action in
+  // live-straddle units. Only a straddle actually posted changes the option.
+  const blind = ctx.blind * (straddled ? 2 : 1)
+  const depth = effective/blind, ante = (g.ante || 0)/blind
+  const hu = seats === 2, sb = me.id === (straddled ? g.bb : g.sb), bb = me.id === (g.straddler ?? g.bb)
   const short = depth <= 15, deep = depth >= 60
   const loose = (hu ? (1+style.range)/2 : style.range) * (level === 'easy' ? 1.15 : 1)
   const extra = Math.min(.35, .3 * ante * seats)
@@ -132,10 +159,10 @@ function chart(ctx, spot) {
 
   function forHand(index) {
     const h = classes[index]
-    const wheelAce = h.suited && !h.high && h.low >= 9
+    const wheelAce = h.suited && !h.high && h.low >= (g.mode === 'short' ? 5 : 9)
     const connector = h.suited && h.low-h.high === 1
     const implied = connector || (h.pair && h.high >= 7)
-    const rank = chartRank(index) * (implied ? short ? 1.23 : deep ? .87 : 1 : 1)
+    const rank = referenceRank(index,g.mode) * (implied ? short ? 1.23 : deep ? .87 : 1 : 1)
     const edge = cutoff => clamp(1 - rank/Math.max(.2,cutoff),-1.4,1)
     const choices = []
     if (legal.canFold) choices.push({ action:{type:'fold'}, score:0 })
@@ -185,13 +212,14 @@ export function preflopRange(ctx) {
   if (!result) return null
   const {forHand, ...metadata} = result
   const mix = {fold:0,check:0,call:0,raise:0}
-  const cells = classes.map(({index,label,combos}) => {
-    const cell = {index,label,combos,fold:0,check:0,call:0,raise:0}
+  const shortDeck = ctx.state.mode === 'short'
+  const cells = (shortDeck ? shortClasses : classes).map(({index,label,combos},position) => {
+    const cell = {index:position,label,combos,fold:0,check:0,call:0,raise:0}
     for (const {action,probability} of forHand(index).actions) {
       cell[action.type] = probability
-      mix[action.type] += probability * combos/1326
+      mix[action.type] += probability * combos/(shortDeck ? 630 : 1326)
     }
     return cell
   })
-  return {...metadata, cells, mix}
+  return {...metadata, cells, mix, ranks:shortDeck ? 'AKQJT9876' : 'AKQJT98765432'}
 }

@@ -1,0 +1,53 @@
+.panel.settings{width:min(535px,100%)}
+.settings .mode-select{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.settings .mode-select button{font-size:.94em;gap:.4em;padding:.8em .2em}
+.settings .mode-select .icon{width:1.58em;height:1.58em}
+.settings .mode-copy{margin:.72em 0 1em}
+.settings .option+.option{margin-top:8px}
+.settings .custom-game{gap:9px 14px;margin:12px 0}
+.settings .skin-row{display:grid;grid-template-columns:repeat(8,1fr);align-items:center;gap:7px;margin-top:20px}
+.skin-row .portrait{width:92%;aspect-ratio:1}
+.skin-row button{aspect-ratio:1;border-radius:50%;filter:saturate(.55) brightness(.82)}
+.skin-row button[aria-pressed=true],.skin-row button:hover{filter:none;box-shadow:0 0 0 2px var(--gold)}
+.skin-row button[aria-pressed=true] .portrait{box-shadow:0 0 14px #ffd27693}
+body[data-mode=short] .scene .felt,body[data-felt=wine] .scene .felt{background:radial-gradient(ellipse at 50% 45%,#994857,#672b46 52%,#3a182a 94%);box-shadow:0 0 0 2em #997441,0 0 0 4em #f2c69e91,0 0 13em 8em #080a0ee8,inset 0 2em 24em #260911bc}
+body[data-mode=hunter] .scene .felt,body[data-felt=blue] .scene .felt{background:radial-gradient(ellipse at 50% 45%,#206982,#134d70 53%,#0d2e48 92%)}
+body[data-felt=jade] .scene .felt{background:radial-gradient(ellipse at 50% 45%,#24846c 0%,#126e5b 42%,#075544 78%,#05352e 100%)}
+body[data-back=wine] .card.back{background-color:#772436}
+body[data-back=wine] .card.back svg>path:first-of-type{fill:#612139}
+body[data-back=black] .card.back{background-color:#171c22}
+body[data-back=black] .card.back svg>path:first-of-type{fill:#29251f}
+.hunt-badge.catch{background:linear-gradient(#765421,#412807);color:#ffe297;border-color:#c4a468}
+.pair.open~.catch{top:-1em;right:1em}
+.compact .pair.open~.catch{top:-.8em;right:2.1em}
+.cash-actions{display:flex;align-items:center;gap:14px}
+.cash-actions button:disabled{opacity:.45}
+.leaderboard.buy-ins>div>span:nth-child(3):not(:nth-last-child(2)){width:4.2em;justify-content:flex-end}
+.twin #board{display:grid;grid-template-columns:repeat(5,auto);gap:8em;font-size:.76em;top:50.6%}
+.twin #board:before,.twin #board:after{position:absolute;right:104%;color:#ffe3a8;font:bold 20em Georgia,serif;translate:0 -50%}
+.twin #board:before{content:'A';top:24%}
+.twin #board:after{content:'B';top:76%}
+.twin #pot{top:31.5%;font-size:.88em}
+.twin #round{top:67.7%;font-size:.83em}
+.twin #hero{font-size:.94em;top:85.9%}
+.twin .strength{font-size:14em}
+.review-felt.two .review-board{font-size:.52px;margin:10px auto}
+.review-felt.two .review-board:before{content:"A";font:600 24em Georgia,serif;color:#ffdc96}
+.review-felt.two .review-board+.review-board:before{content:"B"}
+@media(max-width:1050px){.cash-actions{gap:9px}.cash-actions .soft{padding:0 .82em}.cash-actions .action.gold{min-width:6em}}
+.compact .cash-actions{grid-column:1/-1;display:grid;grid-template-columns:.8fr 1fr 1.25fr;gap:6px}
+.compact .cash-actions .action.gold{min-width:0}
+.compact .twin #board,.compact .twin.crowded #board{top:49.1%;font-size:.505em;gap:7em}
+.compact .twin #round,.compact .twin.crowded #round{top:62.6%;font-size:.68em}
+.compact .twin #round i{display:none}
+.compact .twin #hero{font-size:.75em}
+.compact .twin .wager.pos-0{top:69%}
+.compact .twin #pot,.compact .crowded.twin #pot{top:32.2%;font-size:.73em}
+.compact .twin .wager.pos-1,.compact .twin .wager.pos-5{top:60.4%}
+.compact .crowded.twin .wager.pos-1,.compact .crowded.twin .wager.pos-5{top:40%}
+.compact .twin #board:before,.compact .twin #board:after{right:101%}
+@media(max-width:430px){
+  .settings .mode-select button{font-size:.86em}
+  .leaderboard.buy-ins>div>span:nth-child(2) .portrait{display:none}
+  .settings .skin-row{gap:5px}
+}

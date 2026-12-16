@@ -17,9 +17,9 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleVersion</key>
-    <string>104.0</string>
+    <string>105.0</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.4.0</string>
+    <string>1.5.0</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.card-games</string>
     <key>LSMinimumSystemVersion</key>

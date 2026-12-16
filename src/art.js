@@ -1,6 +1,10 @@
 // Small icons share the same rounded outline. Cards and chips use a fixed
 // viewBox so that the faces remain sharp on a high-density screen.
 const lines = {
+  short:'<rect x="4" y="2" width="16" height="20" rx="3"/><path d="M14 6c-3 0-5 3-5 7a3.5 3.5 0 1 0 1-2"/>',
+  hunter:'<path d="M8 13 5 22l7-3 7 3-3-9"/><circle cx="12" cy="8.6" r="6.5"/><path d="m9 9 2 2 4-4"/>',
+  bomb:'<path d="M3 16h18M6 20h12M12 3v9m-4-4 4 4 4-4M2 5l3 3m17-3-3 3"/>',
+  double:'<rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M9 3v7m6-7v7m-6 4v7m6-7v7"/>',
   squid: '<path d="M6 14C4 9 8 4 12 2c4 2 8 7 6 12-3 2-9 2-12 0ZM6 8l-3 5 3 .5M18 8l3 5-3 .5M7 15c0 4-3 2-3 5m6-4c0 3 2 4-1 6m5-6c0 3-2 4 1 6m2-7c0 4 3 2 3 5M10 11v1m4-1v1"/>',
   book: '<path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1Zm0 0v14"/>',
   history: '<path d="M3 11a9 9 0 1 1 2 7M3 5v6h5M12 7v5l3.5 2"/>',

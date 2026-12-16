@@ -66,7 +66,7 @@ export function tableReads(state, opponents, level, style) {
 }
 
 function finalOrbit(g) {
-  return (g.mode === 'classic' || g.mode === 'squid') && g.orbitLimit > 0 &&
+  return ['classic','squid','bomb','short','double'].includes(g.mode) && g.orbitLimit > 0 &&
     g.orbit === g.orbitLimit && Array.isArray(g.pendingDealers)
 }
 

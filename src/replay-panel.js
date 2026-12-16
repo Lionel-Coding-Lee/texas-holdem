@@ -27,9 +27,10 @@ function felt(g) {
       ${avatar(p.id)}<span><b>${p.name}${g.dealer===p.id?' · D':''}</b><small>${p.folded?'弃牌':p.allIn&&!g.result?'全下':fmt(p.stack)}</small></span>
       ${g.result&&p.cards.length?mini(p.cards):p.bet&&!g.result?`<i>${fmt(p.bet)}</i>`:''}
     </div>`).join('')
-  return `<div class="review-felt">
+  const row=cards=>`<div class="review-board">${Array.from({length:5},(_,n)=>cards[n]?card(cards[n]):'<span class="card hidden-card"></span>').join('')}</div>`
+  return `<div class="review-felt${g.board2?' two':''}">
     <div class="review-state"><b>${g.result?'本手结束':streetName[g.street]}</b><span>盲注 ${g.smallBlind} / ${g.bigBlind}${g.ante?' · 前注 '+g.ante:''}</span><strong>底池 ${fmt(g.pot)}</strong></div>
-    <div class="review-board">${Array.from({length:5},(_,n)=>g.board[n]?card(g.board[n]):'<span class="card hidden-card"></span>').join('')}</div>
+    ${row(g.board)}${g.board2?row(g.board2):''}
     <div class="review-hero">${me.out?'观战':mini(me.cards)}<div>${me.out?'':`<b>你 · ${fmt(me.stack)}${me.id===g.dealer?' · D':''}</b><small>${g.result?'本手净额 '+signed(net(g)):me.folded?'已弃牌':'本轮已下 '+fmt(me.bet)}</small>`}</div>
     <span>${actionText(g)}</span></div>
   </div><div class="review-seats">${seats}</div>`

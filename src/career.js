@@ -1,12 +1,15 @@
 import { emptyMetrics, trackHand, position, startingClass } from './metrics.js'
 
 const seats = () => Array.from({length:8},()=>emptyMetrics())
-function summary(book, options, rows) {
+function summary(book, options, rows, game) {
   const {hands, won, net, bb} = book.table[0]
+  const me = rows?.find(row => row.id === 0)
   return {
-    hands, won, net, bb, started:book.started, mode:options.mode,
+    hands, won, net:me?.net ?? net, bb, started:book.started, mode:options.mode,
     seats:options.seats, difficulty:options.difficulty,
-    rank:rows?.find(row=>row.id===0)?.rank ?? null,
+    rank:me?.rank ?? null,
+    ...(game?.cash ? { buyIn:game.cash.buyIns[0] } : {}),
+    ...(game?.hunter ? { points:game.hunter.points[0] } : {}),
   }
 }
 
@@ -18,14 +21,14 @@ export function beginBook(previous=null) {
     totals:seats(), matches:[], positions:{}, starting:{}, trend:[], finished:0, titles:0,
   }
   if (book?.table[0].hands && !book.finished) {
-    career.matches.unshift(summary(book,previous.options,null))
+    career.matches.unshift(summary(book,previous.options,null,previous.game))
     career.matches.length=Math.min(career.matches.length,100)
   }
   return { started:Date.now(), through:0, table:seats(), finished:false, career }
 }
 
 export function trackSettled(session, hand, rows=null) {
-  const {book, options} = session
+  const {book} = session
   if (!hand.result || hand.handNo<=book.through) return
   const {career}=book
   for (const p of hand.players) {
@@ -51,14 +54,20 @@ export function trackSettled(session, hand, rows=null) {
     if (career.trend.length>200) career.trend.shift()
   }
   book.through=hand.handNo
-  if (rows && !book.finished) {
-    const item=summary(book,options,rows)
-    career.finished++
-    if (item.rank===1) career.titles++
-    book.finished=true
-    career.matches.unshift(item)
-    if (career.matches.length>100) career.matches.pop()
-  }
+  if (rows) finishMatch(session, rows)
+}
+
+// A cash table ends by an explicit decision between hands. Its final hand
+// has already been counted, so write only the match result at that point.
+export function finishMatch({book, options, game}, rows) {
+  if (book.finished) return
+  const item = summary(book, options, rows, game)
+  const {career} = book
+  career.finished++
+  if (item.rank === 1) career.titles++
+  book.finished = true
+  career.matches.unshift(item)
+  if (career.matches.length > 100) career.matches.pop()
 }
 
 export function restoreBook(session,rows) {

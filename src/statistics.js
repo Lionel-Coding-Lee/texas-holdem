@@ -79,7 +79,7 @@ function pastMatches(book) {
   return `<p class="note">保留最近 100 场。提前重开时，只记录已结算的手牌，不计作完赛。</p>
     ${entries.length?entries.map(item=>{
       const time=item.started?new Date(item.started).toLocaleDateString('zh-CN'):'旧存档'
-      return `<div class="past-match"><span><b>${modeName[item.mode]} · ${item.seats} 人</b><small>${time} · ${names[item.difficulty]} · ${item.hands} 手</small></span><span>${item.rank?'第 '+item.rank+' 名':'已中止'}</span>
+      return `<div class="past-match"><span><b>${modeName[item.mode]} · ${item.seats} 人</b><small>${time} · ${names[item.difficulty]} · ${item.hands} 手${item.points!=null?' · 悬赏 '+item.points:''}${item.buyIn?' · 买入 '+fmt(item.buyIn):''}</small></span><span>${item.rank?'第 '+item.rank+' 名':'已中止'}</span>
         <strong class="${tone(item.bb)}">${decimal(item.bb)} BB</strong></div>`
     }).join(''):'<p class="empty-stat">尚无已结束的牌局</p>'}`
 }

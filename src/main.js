@@ -1,5 +1,5 @@
 import { legalActions } from './engine.js'
-import { newSession, save, load, step, startNext, ended, defaults } from './session.js'
+import { newSession, save, load, step, startNext, ended, defaults, rebuy, cashOut } from './session.js'
 import { coachStrategy } from './review.js'
 import { rangeFor } from './bots.js'
 import { rangeBody } from './ranges.js'
@@ -70,12 +70,12 @@ function schedule() {
 }
 function refresh(fresh=false) {
   draw(session,fresh)
-  dock(game)
+  dock(game,session.options.startingStack)
   if (isMyTurn()) amount(legalActions(game).minRaiseTo)
   persist()
   schedule()
 }
-function animateChips(from,to) {
+function animateChips(from,to,delay=0) {
   if (reduced.matches || !from || !to) return
   const a = from.getBoundingClientRect(), b = to.getBoundingClientRect()
   const chip = document.createElement('span')
@@ -89,18 +89,24 @@ function animateChips(from,to) {
     { transform:'scale(.7)',opacity:0 },
     { offset:.32, transform:`translate(${dx*.32}px,${dy*.32-16}px) scale(1.15)`,opacity:1 },
     { transform:`translate(${dx}px,${dy}px) scale(.85)`,opacity:0 }
-  ],{duration:410,easing:'ease-out'})
+  ],{duration:410,easing:'ease-out',delay,fill:'backwards'})
   motion.onfinish = () => chip.remove()
 }
 function tick(action) {
   if (modalOpen() || game.result || (game.actor===0 && !action)) return
   const actor = game.actor
+  // Sweep live wagers in before clearing the street's DOM.
+  if (actor===null) document.querySelectorAll('.wager .chips').forEach((stack,i)=>{
+    animateChips(stack,$('#pot'),i*24)
+  })
   step(session,action)
   refresh()
   const seat = n=>$(n===0?'#hero':'.seat.pos-'+place(game,n))
   if (game.result) {
     sound(game.result.winners.includes(0)?'win':'call')
-    for (const winner of game.result.winners) animateChips($('#pot'),seat(winner))
+    for (const winner of game.result.winners) {
+      for(let i=0;i<3;i++) animateChips($('#pot'),seat(winner),175+i*65)
+    }
   } else if (actor===null) sound('deal')
   else {
     const move = game.history.slice(-1)[0]
@@ -207,6 +213,18 @@ function handle(cmd,data={}) {
     }
     case 'ranking': return panel(ranking(session))
     case 'to-end': return simulateRest()
+    case 'rebuy': {
+      const gap=session.options.startingStack-game.players[0].stack
+      if(rebuy(session)) {
+        refresh()
+        sound('call')
+        toast('补充 '+gap+' 筹码，累计买入 '+game.cash.buyIns[0])
+      }
+      return
+    }
+    case 'cash-out':
+      if(cashOut(session)) { refresh();panel(ranking(session)) }
+      return
     case 'sound':
       session.prefs.sound = !session.prefs.sound
       header(session)
@@ -214,8 +232,8 @@ function handle(cmd,data={}) {
       sound('check')
       return
     case 'full': return fullscreen()
-    case 'help': return panel(help())
-    case 'rules': return panel(help(true))
+    case 'help': return panel(help(false,game.mode))
+    case 'rules': return panel(help(true,game.mode))
     case 'history': reviews.cancel(); return panel(historyPanel(session))
     case 'profile': return panel(profile(session, +data.id))
     case 'settings':
@@ -231,9 +249,12 @@ function handle(cmd,data={}) {
       const target = data.group==='prefs' ? session.prefs : draft
       target[data.key] = JSON.parse(data.value)
       if (data.key==='mode') {
-        draft.escalating=draft.mode==='knockout'
-        if(draft.mode==='knockout') draft.orbitLimit=defaults.orbitLimit
+        draft.escalating=['knockout','hunter'].includes(draft.mode)
+        if (draft.mode==='double') draft.runTwice=false
+        if (draft.mode==='bomb') draft.straddle=false
+        if (['knockout','hunter','cash'].includes(draft.mode)) draft.orbitLimit=defaults.orbitLimit
       }
+      if(data.key==='seats' && draft.seats===2) draft.straddle=false
       persist()
       draw(session)
       panel(settings(session,draft,settingsTab),true)
