@@ -7,7 +7,7 @@ name="德州扑克.app"
 product="$out/$name"
 archive="$out/texas-holdem-macos-universal.zip"
 if [[ ! -s "$web" ]]; then
-  echo "请先运行 npm run build 生成 $web。" >&2
+  echo "请先运行 npm run build 生成 ${web}。" >&2
   exit 1
 fi
 mkdir -p "$out"
@@ -49,14 +49,16 @@ mkdir "$work/package"
 ditto --norsrc --noextattr --noacl "$bundle" "$work/package/$name"
 (
   cd "$work/package"
-  export TZ=UTC LC_ALL=en_US.UTF-8
+  export TZ=UTC LC_ALL=en_US.UTF-8 COPYFILE_DISABLE=1
   find "$name" -exec touch -t 200101010000.00 {} +
-  COPYFILE_DISABLE=1 /usr/bin/tar --format zip --options zip:hdrcharset=UTF-8 \
-    --no-mac-metadata --no-xattrs --no-acls --no-fflags --uid 0 --gid 0 \
-    -cf "$work/release.zip" "$name"
+  # Passing through ustar drops the machine-specific ctime and atime fields.
+  /usr/bin/tar --format ustar --no-mac-metadata --no-xattrs --no-acls --no-fflags \
+    --uid 0 --gid 0 -cf - "$name" | \
+    /usr/bin/tar --format zip --options zip:hdrcharset=UTF-8 -cf "$work/release.zip" @-
 )
 ditto -x -k "$work/release.zip" "$work/check"
 test -x "$work/check/$name/Contents/MacOS/TexasHoldem"
+xcrun lipo "$work/check/$name/Contents/MacOS/TexasHoldem" -verify_arch arm64 x86_64
 codesign --verify --strict --all-architectures "$work/check/$name"
 
 # Keep unchanged artifacts in place on repeated builds.
