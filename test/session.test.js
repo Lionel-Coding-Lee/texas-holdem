@@ -311,8 +311,24 @@ test('同时出局且手前筹码相同时并列，盲注不会影响名次', t 
   assert.deepEqual(standings(s.game).map(p => p.rank), [1, 2, 2, 2])
 })
 
-function saveAsLegacy(session) {
+function beforeCustomRules(session) {
   const data = structuredClone(session)
+  delete data.book
+  delete data.prefs.hud
+  delete data.options.smallBlind
+  delete data.options.ante
+  delete data.options.orbitLimit
+  delete data.game.ante
+  delete data.game.orbitLimit
+  for (const h of data.past) {
+    for (const key of ['ante', 'orbitLimit', 'sb', 'bb', 'startingSquid']) delete h[key]
+    for (const p of h.players) delete p.startingStack
+  }
+  return data
+}
+
+function saveAsLegacy(session) {
+  const data = beforeCustomRules(session)
   delete data.options.mode
   delete data.options.bounty
   for (const key of ['mode', 'orbit', 'pendingDealers', 'eliminations']) delete data.game[key]
@@ -336,6 +352,11 @@ test('旧存档保留淘汰赛规则和盲注节奏，恢复出局顺序与手�
   assert.equal(restored.game.mode, 'knockout')
   assert.equal(restored.options.escalating, true)
   assert.equal(restored.options.seats, 4)
+  assert.equal(restored.options.smallBlind, 10)
+  assert.equal(restored.game.ante, 0)
+  assert.equal(restored.prefs.hud, false)
+  assert.deepEqual(restored.past[0].players.map(p => p.startingStack), [2000, 2000, 2000, 2000])
+  assert.deepEqual([restored.past[0].sb, restored.past[0].bb], [2, 3])
   assert.deepEqual(restored.game.eliminations[3], { handNo: 1, stack: 2000 })
   for (let i = 2; i <= 34; i++) {
     foldToLast(restored)
@@ -406,4 +427,122 @@ test('不接受越界圈数、重复待坐庄席位、错记淘汰或鱿鱼数�
   g.squid.counts[1]++
   save(s)
   assert.equal(load(), null)
+})
+
+test('新局参数必须为范围内的整数，前注不超过初始大盲', () => {
+  const { game, options, prefs } = newSession()
+  assert.deepEqual([options.smallBlind, options.ante, options.orbitLimit], [10, 0, 10])
+  assert.deepEqual([game.smallBlind, game.bigBlind, game.ante, game.orbitLimit], [10, 20, 0, 10])
+  assert.equal(prefs.hud, false)
+  for (const [key, invalid] of Object.entries({
+    startingStack: [0, 1.5, 100000, '100'], smallBlind: [0, 1.5, 1001],
+    ante: [-1, 0.5, 21], orbitLimit: [0, 1.5, 51],
+  })) {
+    for (const v of invalid) assert.throws(() => newSession({ [key]: v }), RangeError)
+  }
+  assert.throws(() => newSession({ smallBlind: 1, ante: 3 }), RangeError)
+  const tiny = newSession({ smallBlind: 1, ante: 2, startingStack: 1, orbitLimit: 1 })
+  assert.equal(tiny.game.pot, 8)
+  assert.equal(tiny.game.actor, null)
+  while (!tiny.game.result) step(tiny)
+  assert.equal(tiny.game.result.pots[0].amount, 8)
+})
+
+test('一个自定义圈的经典与鱿鱼牌局轮庄完结，淘汰赛忽略圈数上限', () => {
+  for (const mode of ['classic', 'squid', 'knockout']) {
+    const s = newSession({ mode, seats: 3, orbitLimit: 1, smallBlind: 15, ante: 5 })
+    assert.equal(s.game.pot, 60)
+    for (let i = 1; i <= 3; i++) {
+      foldToLast(s)
+      const end = i === 3 && mode !== 'knockout'
+      assert.equal(ended(s.game), end)
+      assert.equal(startNext(s), !end)
+    }
+  }
+})
+
+test('升盲始终基于初始小盲按比例四舍五入，前注不变，读档后延续至最后一档', t => {
+  useStorage(t)
+  let s = newSession({ seats: 3, smallBlind: 3, ante: 2, escalating: true, startingStack: 99999, orbitLimit: 50 })
+  const blinds = [3, 5, 8, 12, 18, 30, 45, 75, 120, 180, 300, 450, 600, 900, 1500, 1500]
+  for (let i = 0; i < 128; i++) {
+    const sb = blinds[Math.floor(i / 8)]
+    assert.deepEqual([s.game.smallBlind, s.game.bigBlind, s.game.ante], [sb, 2 * sb, 2])
+    if (i === 9 || i === 119) {
+      assert.equal(save(s), true)
+      s = load()
+      assert.equal(s.options.smallBlind, 3)
+    }
+    foldToLast(s)
+    assert.equal(startNext(s), true)
+  }
+})
+
+test('最大参数八人五十圈，保留本局全部 400 手并正确恢复终局', t => {
+  useStorage(t)
+  const s = newSession({ startingStack: 99999, smallBlind: 1000, ante: 2000, orbitLimit: 50 })
+  for (let hand = 1; hand <= 400; hand++) {
+    assert.equal(s.game.pot, 19000)
+    foldToLast(s)
+    assert.equal(startNext(s), hand !== 400)
+  }
+  assert.equal(s.game.orbit, 50)
+  assert.equal(s.past.length, 399)
+  assert.equal(s.past.at(-1).handNo, 1)
+  assert.equal(s.past[0].handNo, 399)
+  assert.equal(save(s), true)
+  const restored = load()
+  assert.equal(ended(restored.game), true)
+  assert.equal(restored.past.length, 399)
+  assert.ok(standings(restored.game).every(p => p.stack === 99999))
+})
+
+test('快照保留前注、盲注座位、手前筹码和独立的手前鱿鱼状态，含退回及赏金', () => {
+  const s = newSession({ mode: 'squid', seats: 3, smallBlind: 15, ante: 4, bounty: 2, orbitLimit: 3 })
+  const g = s.game
+  let balances = [2000, 2000, 2000]
+  for (let hand = 1; hand <= 5; hand++) {
+    const before = structuredClone(g.squid)
+    const live = snapshot(g)
+    assert.deepEqual(live.players.map(p => p.startingStack), balances)
+    if (hand === 1) step(s, { type: 'raise', to: 200 })
+    foldToLast(s)
+    const settled = snapshot(g)
+    assert.deepEqual(live.startingSquid, before)
+    assert.deepEqual(settled.startingSquid, before)
+    assert.deepEqual(settled.players.map(p => p.startingStack), balances)
+    assert.deepEqual([settled.ante, settled.sb, settled.bb, settled.orbitLimit], [4, g.sb, g.bb, 3])
+    assert.equal(settled.startingSquid.unit, 60)
+    if (hand === 1) assert.ok(g.result.refunds[0] > 0)
+    if (hand === 2) assert.ok(g.result.squid.delta.some(amount => amount !== 0))
+    balances = g.players.map(p => p.stack)
+    assert.equal(startNext(s), true)
+    assert.deepEqual(s.past[0], settled)
+  }
+})
+
+test('升级 v1.1 鱿鱼存档，在未结算或已结算手之后逆推历史，保留原升盲基数和剩余圈数', t => {
+  useStorage(t)
+  const s = newSession({ seats: 3, mode: 'squid', escalating: true })
+  for (let i = 0; i < 10; i++) {
+    foldToLast(s)
+    assert.equal(startNext(s), true)
+  }
+  for (const settled of [false, true]) {
+    if (settled) foldToLast(s)
+    const old = beforeCustomRules(s)
+    old.past.length = 6
+    assert.equal(save(old), true)
+    const restored = load()
+    assert.equal(restored.options.smallBlind, 10)
+    assert.equal(restored.game.smallBlind, 15)
+    assert.equal(restored.game.orbit, 4)
+    assert.equal(restored.game.orbitLimit, 10)
+    assert.equal(restored.options.mode, 'squid')
+    assert.equal(restored.prefs.hud, false)
+    assert.deepEqual(restored.past, s.past.slice(0, 6))
+    assert.deepEqual(snapshot(restored.game), snapshot(s.game))
+    assert.equal(save(restored), true)
+    assert.deepEqual(load(), restored)
+  }
 })

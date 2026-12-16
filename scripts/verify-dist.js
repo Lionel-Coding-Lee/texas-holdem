@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import { unzipSync } from 'fflate'
 import { macApp, macZip, webPage, webZip, windowsTargets } from './artifacts.js'
+import { release } from './version.js'
 
 // Check what a player will actually receive, including the GitHub download links.
 const page = readFileSync(webPage)
+assert.ok(page.includes(`<meta name="application-version" content="${release.version}">`), '网页版本与 package.json 不一致')
 const web = unzipSync(readFileSync(webZip))
 assert.deepEqual(Object.keys(web), ['index.html'])
 assert.ok(page.equals(web['index.html']), 'Web ZIP 与离线页面不一致')
@@ -20,10 +23,18 @@ for (const file of [
   assert.ok(readFileSync(macApp + '/Contents/' + file).equals(mac[name]), 'Mac ZIP 内容过期 ' + name)
 }
 assert.ok(page.equals(mac[basename(macApp) + '/Contents/Resources/index.html']), 'Mac 内嵌页面过期')
+const plist = readFileSync(macApp + '/Contents/Info.plist', 'utf8')
+assert.equal(plist.match(/<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/)?.[1],
+  release.version, 'Mac 版本与 package.json 不一致')
+assert.equal(plist.match(/<key>CFBundleVersion<\/key>\s*<string>([^<]+)<\/string>/)?.[1],
+  release.macBuild, 'Mac 构建号与 package.json 不一致')
+if (process.platform === 'darwin') {
+  execFileSync('codesign', ['--verify', '--strict', '--all-architectures', macApp])
+}
 
 const readme = readFileSync('README.md', 'utf8')
 const downloadBase = 'https://github.com/Lionel-Coding-Lee/texas-holdem/raw/refs/heads/main/'
 for (const path of [macZip, webZip, ...windowsTargets.map(target => target.exe)]) {
   assert.ok(readme.includes(`](${downloadBase}${path})`), 'README 缺少下载链接 ' + path)
 }
-console.log('Web 和 macOS 压缩包、内嵌游戏及 README 下载路径校验通过')
+console.log(`v${release.version} Web 和 macOS 压缩包、版本、内嵌游戏及 README 下载路径校验通过`)

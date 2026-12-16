@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { webPage, windowsTargets } from '../scripts/artifacts.js'
+import { release, versionedFile } from '../scripts/version.js'
 
 function check(value, message) {
   if (!value) throw new Error(message)
@@ -111,6 +112,20 @@ function readResources(pe) {
   }
 }
 
+function verifyVersion(data) {
+  // VS_VERSIONINFO starts with three WORDs, its UTF-16 key, then DWORD-aligned
+  // VS_FIXEDFILEINFO. Windows uses the numeric and localized versions separately.
+  const text = data.toString('utf16le')
+  check(data.length >= 92 && data.readUInt16LE(2) === 52 && text.startsWith('VS_VERSION_INFO\0', 3) &&
+    data.readUInt32LE(40) === 0xfeef04bd && text.includes('德州扑克'), '无效的版本资源')
+  for (const [offset, key, expected] of [[48, 'FileVersion', release.windows], [56, 'ProductVersion', release.version]]) {
+    const numeric = [2, 0, 6, 4].map(n => data.readUInt16LE(offset + n)).join('.')
+    check(numeric === release.windows, key + ' 数字版本与 package.json 不一致')
+    const value = text.match(new RegExp(key + '\\x00+([^\\x00]+)\\x00'))?.[1]
+    check(value === expected, key + ' 显示版本与 package.json 不一致')
+  }
+}
+
 function verify(exe, arch, output, ...extra) {
   check(exe && (!arch || ['x64', 'arm64'].includes(arch)) && !extra.length,
     '用法 node windows/verify.js <exe路径> [x64|arm64] [页面输出路径]')
@@ -143,17 +158,15 @@ function verify(exe, arch, output, ...extra) {
     }
   }
   for (const manifest of resource(24, 1)) {
-    check(manifest.equals(readFileSync(new URL('app.manifest',import.meta.url))), '应用清单不一致')
+    check(manifest.equals(Buffer.from(versionedFile('windows/app.manifest'))) &&
+      manifest.includes(`version="${release.windows}"`), '应用清单或版本不一致')
   }
-  for (const version of resource(16)) {
-    check(version.toString('utf16le').includes('VS_VERSION_INFO') &&
-      version.toString('utf16le').includes('德州扑克'), '无效的版本资源')
-  }
+  for (const version of resource(16)) verifyVersion(version)
   if (output) {
     check(![source, resolve(exe)].includes(resolve(output)), '输出路径与输入文件冲突')
     writeFileSync(output, pages[0])
   }
-  console.log(`校验通过 · ${pe.arch} PE32+ GUI · 页面 ${index.length} 字节一致 · 图标、清单、版本完整${loaders.length ? ' · 内嵌加载器' : ''}`)
+  console.log(`校验通过 · v${release.version} · ${pe.arch} PE32+ GUI · 页面 ${index.length} 字节一致 · 图标、清单、版本完整${loaders.length ? ' · 内嵌加载器' : ''}`)
   console.log('系统导入 ' + [...pe.imports].sort().join(', '))
 }
 

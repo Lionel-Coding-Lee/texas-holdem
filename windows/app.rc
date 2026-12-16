@@ -1,13 +1,13 @@
 LANGUAGE 4, 2
 1 ICON "windows/table.ico"
-1 24 "windows/app.manifest"
+1 24 "build/windows/app.manifest"
 101 RCDATA "@GAME_PAGE@"
 102 RCDATA "@LOADER@"
 103 RCDATA "build/windows/licenses.txt"
 
 1 VERSIONINFO
- FILEVERSION 1,1,0,0
- PRODUCTVERSION 1,1,0,0
+ FILEVERSION @WINDOWS_TUPLE@
+ PRODUCTVERSION @WINDOWS_TUPLE@
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0
  FILEOS 0x40004L
@@ -19,10 +19,10 @@ BEGIN
    BLOCK "080404B0"
    BEGIN
      VALUE "FileDescription", "德州扑克 · 离线单机版\0"
-     VALUE "FileVersion", "1.1.0.0\0"
+     VALUE "FileVersion", "@WINDOWS_VERSION@\0"
      VALUE "InternalName", "TexasHoldem\0"
      VALUE "ProductName", "德州扑克\0"
-     VALUE "ProductVersion", "1.1.0\0"
+     VALUE "ProductVersion", "@VERSION@\0"
    END
  END
  BLOCK "VarFileInfo"

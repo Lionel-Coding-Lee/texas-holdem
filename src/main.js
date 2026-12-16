@@ -2,7 +2,8 @@ import { legalActions } from './engine.js'
 import { newSession, save, load, step, startNext, ended, defaults } from './session.js'
 import { actionStrategy } from './bots.js'
 import { $, draw, dock, header, showAmount, place } from './table.js'
-import { settings, help, profile, historyPanel, restart, ranking, analysisPanel, record } from './panels.js'
+import { frame, settings, help, profile, historyPanel, restart, ranking, analysisPanel, record } from './panels.js'
+import { statsBody } from './statistics.js'
 import { unlock, play } from './audio.js'
 
 let session = load() || newSession()
@@ -130,7 +131,7 @@ function simulateRest() {
       return
     }
     panel(`<section class="panel" role="dialog" aria-label="模拟比赛"><div class="scroll"><h3>模拟比赛中</h3>
-      <p>第 ${game.orbit} / 10 圈 · 已完成 ${game.handNo} 手</p></div>
+      <p>第 ${game.orbit} / ${game.orbitLimit} 圈 · 已完成 ${game.handNo} 手</p></div>
       <div class="panel-actions"><button class="soft" data-do="close">停止并观战</button></div></section>`,true)
     timer=setTimeout(run,20)
   }
@@ -173,7 +174,7 @@ function close(continuePlay=true) {
 }
 function reset(options) {
   close(false)
-  session = newSession(options,session.prefs)
+  session = newSession(options,session.prefs,session)
   game = session.game
   refresh(true)
   sound('deal')
@@ -187,8 +188,20 @@ async function fullscreen() {
     else document.documentElement.webkitRequestFullscreen()
   } catch { toast('当前环境无法切换全屏') }
 }
+let statsTab='overall', handKey=''
+function statistics(keep=false) {
+  panel(frame('战绩中心',statsBody(session,statsTab,handKey),'statistics','graph'),keep)
+}
 function handle(cmd,data={}) {
   switch (cmd) {
+    case 'stats': statsTab='overall'; handKey=''; return statistics()
+    case 'stats-tab': statsTab=data.id; return statistics()
+    case 'starting': handKey=data.id; return statistics(true)
+    case 'hud':
+      session.prefs.hud=!session.prefs.hud
+      draw(session)
+      persist()
+      return statistics(true)
     case 'analysis': return analyse()
     case 'ranking': return panel(ranking(session))
     case 'to-end': return simulateRest()
@@ -215,7 +228,10 @@ function handle(cmd,data={}) {
     case 'option': {
       const target = data.group==='prefs' ? session.prefs : draft
       target[data.key] = JSON.parse(data.value)
-      if (data.key==='mode') draft.escalating=draft.mode==='knockout'
+      if (data.key==='mode') {
+        draft.escalating=draft.mode==='knockout'
+        if(draft.mode==='knockout') draft.orbitLimit=defaults.orbitLimit
+      }
       persist()
       draw(session)
       panel(settings(session,draft,settingsTab),true)
@@ -223,7 +239,12 @@ function handle(cmd,data={}) {
       if (data.key==='sound') sound('check')
       return
     }
-    case 'restart': return panel(restart(draft))
+    case 'restart': {
+      for(const input of overlay.querySelectorAll('[data-setting]')) {
+        if (!input.reportValidity()) return
+      }
+      return panel(restart(draft))
+    }
     case 'confirm': return reset(draft)
     case 'close': return close()
     case 'again': if (ended(game)) reset(session.legacy?defaults:session.options); return
@@ -261,8 +282,16 @@ document.addEventListener('click', e=>{
   handle(b.dataset.do,b.dataset)
 })
 document.addEventListener('input',e=>{
-  if (!isMyTurn()) return
   const el = e.target
+  if (el.dataset.setting && modalOpen()) {
+    draft[el.dataset.setting] = el.valueAsNumber
+    const big = draft.smallBlind*2
+    $('#bb-display').textContent = Number.isFinite(big)?big:'—'
+    $('[data-setting=ante]').max = Number.isFinite(big)?big:2000
+    if ($('#orbit-count')) $('#orbit-count').textContent = Number.isFinite(draft.orbitLimit)?draft.orbitLimit*draft.seats:'—'
+    return
+  }
+  if (!isMyTurn()) return
   if (el.id==='range') {
     const {minRaiseTo:min,maxRaiseTo:max} = legalActions(game)
     amount(min + (max-min)*(+el.value/1000)**2)

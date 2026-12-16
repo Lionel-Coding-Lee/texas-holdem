@@ -1,4 +1,5 @@
 @import "./panels.css";
+@import "./statistics.css";
 :root{
   color-scheme:dark;
   --ink:#081015;

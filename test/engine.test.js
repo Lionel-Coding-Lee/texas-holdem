@@ -263,11 +263,92 @@ test('三人转单挑时跳过出局玩家，避免同一玩家连缴大盲，�
   assert.throws(() => nextHand(s))
 })
 
+test('前注在盲注前收取，计入底池但不抵跟注金额，退回时只退未匹配的下注', () => {
+  const s = game([100, 100, 100, 100], { ante: 5 })
+  assert.deepEqual(s.history.map(h => h.type), ['ante', 'ante', 'ante', 'ante', 'sb', 'bb'])
+  assert.deepEqual(s.history[0], {
+    type: 'ante', player: 0, street: 'preflop', amount: 5, to: 0, allIn: false,
+  })
+  assert.equal(s.players[0].lastAction, null)
+  assert.equal(s.pot, 50)
+  assert.deepEqual(stacksOf(s), [95, 85, 75, 95])
+  assert.deepEqual(s.players.map(p => p.bet), [0, 10, 20, 0])
+  assert.deepEqual(s.players.map(p => p.committed), [5, 15, 25, 5])
+  assert.equal(legalActions(s).callAmount, 20)
+  assert.equal(legalActions(s).maxRaiseTo, 95)
+  assert.equal(legalActions(s).minRaiseTo, 40)
+  raise(s, 45)
+  while (s.actor !== null) fold(s)
+  advance(s)
+  assert.equal(s.result.pots[0].amount, 70)
+  assert.deepEqual(s.result.refunds, [0, 0, 0, 25])
+  assert.deepEqual(stacksOf(s), [95, 85, 75, 145])
+})
+
+test('前注缴空大盲，小盲只能再投两枚，最后一名玩家只需跟两枚并按投入额分池', () => {
+  const s = game([5, 12, 8, 100], { ante: 10 },
+    rig('Ks Qs Js As Kh Qh Jh Ah 3s 2d 4h 6c 5s 8s 7s Tc'))
+  assert.deepEqual(s.history.map(h => [h.type, h.amount]), [
+    ['ante', 5], ['ante', 10], ['ante', 8], ['ante', 10], ['sb', 2],
+  ])
+  assert.equal(s.players[2].lastAction.allIn, true)
+  assert.equal(s.players[1].lastAction.to, 2)
+  assert.equal(s.actor, 3)
+  assert.equal(legalActions(s).callAmount, 2)
+  assert.equal(legalActions(s).canRaise, false)
+  const result = finish(s)
+  assert.deepEqual(result.pots.map(p => p.amount), [20, 9, 8])
+  assert.deepEqual(result.payouts, [20, 17, 0, 0])
+  assert.deepEqual(result.busted, [2])
+  nextHand(s)
+  assert.deepEqual(s.history.filter(h => h.type === 'ante').map(h => h.player), [0, 1, 3])
+})
+
+test('两盲均在前注时全下，多名深筹码玩家仍按完整大盲补齐', () => {
+  const s = game([100, 10, 10, 100], { ante: 10 })
+  assert.equal(s.actor, 3)
+  assert.equal(legalActions(s).callAmount, 20)
+  callOrCheck(s)
+  assert.equal(legalActions(s).callAmount, 20)
+  callOrCheck(s)
+  assert.equal(s.actor, null)
+  advance(s)
+  assert.equal(s.currentBet, 0)
+  assert.equal(s.actor, 3)
+  assert.deepEqual(finish(s).pots.map(p => p.amount), [40, 40])
+})
+
+test('全部筹码不足前注时直接跑完公牌，不缴零额盲注', () => {
+  const s = game([1, 2, 4], { ante: 10 })
+  assert.equal(s.actor, null)
+  assert.equal(s.pot, 7)
+  assert.deepEqual(s.history.map(h => h.type), ['ante', 'ante', 'ante'])
+  assert.ok(s.players.every(p => p.allIn && p.bet === 0 && p.stack === 0))
+  const result = finish(s)
+  assert.equal(result.showdown, true)
+  assert.deepEqual(result.pots.map(p => p.amount), [3, 2])
+  assert.deepEqual(result.refunds, [0, 0, 2])
+  assert.equal(sum(stacksOf(s)), 7)
+})
+
+test('未设置前注与显式为零的完整牌局一致，未设置大盲时按小盲两倍计算', () => {
+  const a = createGame({}, () => 0.5)
+  const b = createGame({ ante: 0 }, () => 0.5)
+  assert.deepEqual(a, b)
+  finish(a)
+  finish(b)
+  assert.deepEqual(a, b)
+  const custom = createGame({ smallBlind: 30 })
+  assert.equal(custom.bigBlind, 60)
+  assert.equal(custom.pot, 90)
+})
+
 test('非法行动和非法输入被拒绝，状态保持不变', () => {
   assert.throws(() => game([500]))
   assert.throws(() => game([0, 0, 10]))
   assert.throws(() => game([-5, 1, 10]))
-  assert.throws(() => game([100, 100], { smallBlind: 30 }))
+  assert.throws(() => game([100, 100], { smallBlind: 30, bigBlind: 20 }))
+  for (const ante of [-1, 0.5, 21, '0', null]) assert.throws(() => game([100, 100], { ante }))
   assert.throws(() => game([100, 100], { dealer: 2 }))
   const s = game([100, 100])
   const before = restore(s)
@@ -284,7 +365,7 @@ test('非法行动和非法输入被拒绝，状态保持不变', () => {
   assert.throws(() => act(s, { type: 'call' }))
 })
 
-test('多种人数、盲注和筹码下随机完成 2,000 手，筹码守恒且无重复发牌', () => {
+test('多种人数、前注、盲注和筹码下随机完成 2,000 手，筹码守恒且无重复发牌', () => {
   let seed = 42
   const rng = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32)
   const int = n => Math.floor(rng() * n)
@@ -293,7 +374,8 @@ test('多种人数、盲注和筹码下随机完成 2,000 手，筹码守恒且�
     const smallBlind = 1 + int(25)
     const stacks = Array.from({ length: n }, () => 1 + int(200))
     const total = sum(stacks)
-    const s = game(stacks, { smallBlind, bigBlind: 2 * smallBlind, dealer: int(n) }, rng)
+    const ante = run % 2 ? int(2 * smallBlind + 1) : 0
+    const s = game(stacks, { smallBlind, ante, dealer: int(n) }, rng)
     for (let i = 0; !s.result; i++) {
       assert.ok(i < 200)
       assert.equal(sum(stacksOf(s)) + s.pot, total)

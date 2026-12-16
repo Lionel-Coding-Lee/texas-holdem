@@ -4,6 +4,7 @@ import { dirname } from 'node:path'
 import { zipSync } from 'fflate'
 import sharp from 'sharp'
 import { webPage, webZip } from './artifacts.js'
+import { release } from './version.js'
 
 const bundle = await build({
   entryPoints: ['src/main.js', 'src/style.css'],
@@ -20,6 +21,7 @@ for (const file of ['lounge', 'players', 'duo']) {
 // This is intentionally a single document. Local file URLs don't need a server,
 // external fonts, CORS exceptions or a network connection.
 const html = (await readFile('src/template.html', 'utf8'))
+  .replace('</head>', `  <meta name="application-version" content="${release.version}">\n</head>`)
   .replace('</head>', '<!--\n' + await readFile('THIRD_PARTY_NOTICES.txt', 'utf8') + '\n-->\n</head>')
   .replace('/*STYLE*/', () => css)
   .replace('/*GAME*/', () => content('js').replaceAll('</script', '<\\/script'))

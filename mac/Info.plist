@@ -17,9 +17,9 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleVersion</key>
-    <string>2</string>
+    <string>@MAC_BUILD@</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.1</string>
+    <string>@VERSION@</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.card-games</string>
     <key>LSMinimumSystemVersion</key>

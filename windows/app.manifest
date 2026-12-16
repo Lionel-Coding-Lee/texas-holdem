@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity name="TexasHoldem.Offline" type="win32" version="1.1.0.0" processorArchitecture="*"/>
+  <assemblyIdentity name="TexasHoldem.Offline" type="win32" version="@WINDOWS_VERSION@" processorArchitecture="*"/>
   <description>德州扑克</description>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security>

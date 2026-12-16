@@ -2,14 +2,15 @@ import { logo, icon, coin, card, back, chips, rank, diamond } from './art.js'
 import { botStyle } from './bots.js'
 import { legalActions } from './engine.js'
 import { evaluate } from './evaluator.js'
-import { revealed, ended, livePlayers, standings, ORBIT_LIMIT } from './session.js'
+import { revealed, ended, livePlayers, standings } from './session.js'
+import { summarize } from './metrics.js'
 
 const format = new Intl.NumberFormat('en-US')
 export const fmt = n => format.format(n)
 export const signed = n => (n > 0 ? '+' : '') + fmt(n)
 export const streetName = { preflop: '翻牌前', flop: '翻牌', turn: '转牌', river: '河牌' }
-export const actionName = { sb: '小盲', bb: '大盲', fold: '弃牌', call: '跟注', check: '过牌', bet: '下注', raise: '加注' }
-export const modeName = { classic:'经典十圈', squid:'鱿鱼游戏', knockout:'淘汰赛' }
+export const actionName = { ante:'前注', sb: '小盲', bb: '大盲', fold: '弃牌', call: '跟注', check: '过牌', bet: '下注', raise: '加注' }
+export const modeName = { classic:'经典赛', squid:'鱿鱼游戏', knockout:'淘汰赛' }
 export function finalTitle(g) {
   const ranking = standings(g)
   const myRank = ranking.find(p=>p.id===0).rank
@@ -41,14 +42,15 @@ export function header({game:g,prefs}) {
   patch('#header', `<div class="topbar">
     <div class="brand">${logo}<div><h1>德州扑克</h1><div>TEXAS HOLD’EM</div></div></div>
     <div class="metadata">
-      <button class="mode" data-do="ranking" aria-label="查看本场排名" title="${modeName[g.mode]} · 查看排名">${icon(g.squid?'squid':'trophy')}<b>${g.mode==='knockout'?'淘汰赛':g.orbit+' / '+ORBIT_LIMIT+' 圈'}</b></button>
+      <button class="mode" data-do="ranking" aria-label="查看本场排名" title="${modeName[g.mode]} · 查看排名">${icon(g.squid?'squid':'trophy')}<b>${g.mode==='knockout'?'淘汰赛':g.orbit+' / '+g.orbitLimit+' 圈'}</b></button>
       <span class="hand-number">${icon('cards')}第 <b>${g.handNo}</b> 手</span>
-      <span>${icon('coins')}盲注 <b>${fmt(g.smallBlind)} / ${fmt(g.bigBlind)}</b></span>
+      <span class="stakes">${icon('coins')}<span>盲注</span><b>${fmt(g.smallBlind)} / ${fmt(g.bigBlind)}</b>${g.ante?'<small>前注 '+g.ante+'</small>':''}</span>
     </div>
     <nav>
       <button class="start-table" data-do="new" title="选择模式与开新局" aria-label="选择模式与开新局">${icon('plus')}<span>新牌局</span></button>
       <button data-do="help" title="玩法与牌型" aria-label="玩法与牌型">${icon('book')}<span>牌型指南</span></button>
       <button data-do="history" title="牌局记录" aria-label="牌局记录">${icon('history')}<span>牌局记录</span></button>
+      <button data-do="stats" title="战绩中心" aria-label="战绩中心">${icon('graph')}<span>战绩</span></button>
       <i></i>
       <button data-do="sound" title="${prefs.sound?'关闭':'开启'}音效" aria-label="${prefs.sound?'关闭':'开启'}音效">${icon(prefs.sound?'audio':'mute')}</button>
       ${canFullscreen() ? `<button class="full" data-do="full" title="切换全屏" aria-label="切换全屏">${icon(expanded?'shrink':'full')}</button>` : ''}
@@ -69,7 +71,13 @@ function squidBadge(p,g) {
   const count = g.squid?.counts[p.id]
   return count && !p.out ? `<span class="catch" title="已抓 ${count} 只鱿鱼">${icon('squid')}${count}</span>` : ''
 }
-function opponent(p,g,show) {
+function hud(metrics) {
+  const v=summarize(metrics)
+  const pct=n=>n===null?'—':Math.round(100*n)
+  return `<span class="hud-strip" title="总手数 · 主动入池率 · 翻前加注率 · 再加注率">
+    <b>${v.hands}</b><span>V ${pct(v.vpip)}</span><span>P ${pct(v.pfr)}</span><span>3B ${pct(v.threeBet)}</span></span>`
+}
+function opponent(p,g,show,metrics) {
   const won = g.result?.winners.includes(p.id)
   const lost = p.out || p.folded
   const active = p.id === g.actor
@@ -83,6 +91,7 @@ function opponent(p,g,show) {
     <span class="plate"><strong>${p.name}</strong><span>${coin}${fmt(p.stack)}</span></span>
     ${g.dealer===p.id?dealer:''}
     ${squidBadge(p,g)}
+    ${metrics&&!p.out?hud(metrics):''}
     ${won?`<span class="win-tag">${icon('trophy')}${fmt(collected(g,p.id))}</span>`:active?'<span class="thinking"><i></i><i></i><i></i></span>':''}
   </button>${wager(p,g)}`
 }
@@ -102,13 +111,14 @@ export function draw(session, fresh=false) {
   const {game:g,prefs} = session
   document.body.classList.toggle('four-color', prefs.fourColor)
   document.body.classList.toggle('squid-mode', !!g.squid)
+  document.body.classList.toggle('hud-on', !!prefs.hud)
   $('.scene').classList.toggle('crowded',g.players.length>6)
   const me = g.players[0], show = revealed(g)
   const winner = g.result?.pots[0]?.winners[0]
   const best = g.result?.hands[winner]?.best ?? []
   const high = c => best.includes(c) ? 'best' : ''
   header(session)
-  patch('#players', g.players.slice(1).map(p=>opponent(p,g,show)).join('') + wager(me,g),fresh)
+  patch('#players', g.players.slice(1).map(p=>opponent(p,g,show,prefs.hud && session.book.career.totals[p.id])).join('') + wager(me,g),fresh)
   const total = g.pot - (g.result?.refunds.reduce((a,b)=>a+b,0) || 0)
   $('#pot').classList.toggle('large',total>=1000)
   patch('#pot', `${chips(total,g.bigBlind,true)}<span class="amount">底池 <b>${fmt(total)}</b></span>`)

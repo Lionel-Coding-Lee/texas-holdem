@@ -2,6 +2,7 @@ import { icon, card, coin } from './art.js'
 import { fmt, signed, net, avatar, nameOf, streetName, actionName, modeName, finalTitle } from './table.js'
 import { botStyle } from './bots.js'
 import { snapshot, ended, standings } from './session.js'
+import { metricGrid } from './statistics.js'
 
 const ranks = [
   ['皇家同花顺','同花色的 10 到 A','As Ks Qs Js Ts'],
@@ -16,7 +17,7 @@ const ranks = [
   ['高牌','未组成以上牌型','As Jd 9h 6c 3s'],
 ]
 const mini = cards => `<span class="mini">${cards.map(c=>card(c)).join('')}</span>`
-function frame(title, content, kind, heading) {
+export function frame(title, content, kind, heading) {
   return `<section class="panel ${kind}" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="panel-top"><h2 id="modal-title">${icon(heading)}${title}</h2>
     <button class="square" data-do="close" title="关闭" aria-label="关闭">${icon('close')}</button></div>
@@ -40,7 +41,7 @@ export function help(rules=false) {
     <h3>平局与淘汰</h3>
     <p>牌型相同时先比组成牌型的点数，再按大小比其余单牌，最佳五张完全相同则平分。多出的单枚筹码从庄家后第一位赢家开始分配。</p>
     <h3>圈数与排名</h3>
-    <p>经典十圈和鱿鱼游戏中，每位仍在场的牌手都做过庄算一圈。8 人全程在场时，十圈共 80 手。第十圈结束时按筹码排名，同筹码并列。出局越晚排名越高，同手出局看手前筹码。只剩一人时提前结束。</p>
+    <p>经典赛和鱿鱼游戏中，每位仍在场的牌手都做过庄算一圈。默认十圈，八人全程在场时共 80 手。达到指定圈数后按筹码排名，同筹码并列。出局越晚排名越高，同手出局看手前筹码。只剩一人时提前结束。设置前注后，每人发牌前先投入前注，不抵扣盲注或跟注。</p>
     <p>点顶部的圈数查看排名。提前出局后，可以观战或快速模拟至结束。淘汰赛不限圈数，你夺冠或出局时结束。</p>
     <h3>鱿鱼游戏</h3>
     <p>每批发本批开局人数减一只。独赢主池可拿一只，可以重复拿。平分主池不发，只赢边池不发。发完后，每位没拿到的玩家向持有者按只数支付赏金。每批按开始时的大盲定价。</p>
@@ -61,10 +62,11 @@ export function settings({ prefs }, draft, tab='new') {
   const opt = (label,key,values) => row(label,key,draft[key],values,'game')
   const personal = tab==='prefs'
   const description = {
-    classic: '庄家轮转十圈后按筹码排名。全员都在时共 '+draft.seats*10+' 手。',
-    squid: '每批先发 '+(draft.seats-1)+' 只，独赢主池拿一只，可重复拿。发完后，没拿到的人按只数支付赏金。十圈后按筹码排名。',
+    classic: '按设定圈数打完后按筹码排名。全员都在时共 <b id="orbit-count">'+(draft.seats*draft.orbitLimit||'—')+'</b> 手。',
+    squid: '每批先发 '+(draft.seats-1)+' 只，独赢主池拿一只，可重复拿。发完后，没拿到的人按只数支付赏金。',
     knockout: '不限制圈数。赢得所有筹码或你的筹码用完时，本场结束。',
   }
+  const field = (label,key,min,max,extra='')=>`<label>${label}${extra}<input type="number" data-setting="${key}" min="${min}" max="${max}" required step="1" inputmode="numeric" value="${Number.isFinite(draft[key])?draft[key]:''}"></label>`
   return frame('游戏设置', `<div class="tabs">
     <button class="${personal?'':'chosen'}" data-do="new-tab">新牌局</button>
     <button class="${personal?'chosen':''}" data-do="prefs-tab">游戏偏好</button>
@@ -73,14 +75,21 @@ export function settings({ prefs }, draft, tab='new') {
     ${pref('出牌速度','speed',[['slow','慢速'],['normal','标准'],['fast','快速']])}
     ${pref('游戏音效','sound',[[false,'关闭'],[true,'开启']])}
     ${pref('牌面花色','fourColor',[[false,'经典双色'],[true,'四色']])}
+    ${pref('牌桌 HUD','hud',[[false,'关闭'],[true,'开启']])}
+    <p class="note">HUD 显示累计手数、V（主动入池率）、P（翻前加注率）、3B（再加注率）。点击头像查看详细数据。</p>
     <p class="note">偏好立即生效，自动保存在本机。切换玩法或人数请选「新牌局」。</p>
     `:`
     <div class="mode-select">${Object.entries(modeName).map(([key,n])=>`<button class="${draft.mode===key?'chosen':''}" data-do="option" data-group="game" data-key="mode" data-value='"${key}"' aria-pressed="${draft.mode===key}">${icon(key==='squid'?'squid':key==='classic'?'cards':'trophy')}${n}</button>`).join('')}</div>
     <p class="mode-copy">${description[draft.mode]}</p>
     ${opt('总人数','seats',[2,3,4,5,6,7,8].map(n=>[n,n]))}
     ${opt('对手难度','difficulty',[['easy','休闲'],['normal','标准'],['hard','挑战']])}
-    ${opt('起始筹码','startingStack',[1000,2000,5000].map(n=>[n,fmt(n)]))}
-    ${opt('盲注规则','escalating',[[false,'固定 10 / 20'],[true,'每 8 手升盲']])}
+    ${opt('盲注规则','escalating',[[false,'固定盲注'],[true,'每 8 手升盲']])}
+    <div class="custom-game">
+    ${field('起始筹码','startingStack',1,99999)}
+    ${field('小盲','smallBlind',1,1000,'<small>大盲 <b id="bb-display">'+(draft.smallBlind*2||'—')+'</b></small>')}
+    ${field('每人前注','ante',0,draft.smallBlind*2||2000,'<small>不超过大盲</small>')}
+    ${draft.mode!=='knockout'?field('圈数','orbitLimit',1,50,'<small>1 – 50</small>'):''}
+    </div>
     ${draft.mode==='squid'?opt('每只赏金','bounty',[1,2,5].map(n=>[n,n+' BB'])):''}
     <p class="note">${draft.mode==='squid'?'BB 代表大盲。每批开始时确定单价，未发完的批次不结算。':draft.mode==='knockout'?'盲注从 10 / 20 开始。筹码归零后按出局顺序排名。':'提前出局后可观战，或模拟剩余牌局查看最终排名。'}</p>
     `}
@@ -88,7 +97,7 @@ export function settings({ prefs }, draft, tab='new') {
     <button class="action gold" data-do="${personal?'close':'restart'}">${personal?'返回牌桌':'开始新牌局'}</button></div>`,'settings','settings')
 }
 export function restart(draft) {
-  return frame('重新开局', `<div class="scroll"><p>将结束当前牌局并清空本场记录。新牌局为${draft.seats}人${modeName[draft.mode]}，每人 ${fmt(draft.startingStack)} 筹码，盲注从 10 / 20 开始。${draft.mode==='squid'?'每只赏金 '+draft.bounty+' 个大盲。':''}</p></div>
+  return frame('重新开局', `<div class="scroll"><p>本场将结束，已经结算的成绩保留在战绩中心。新牌局为 ${draft.seats} 人${modeName[draft.mode]}${draft.mode==='knockout'?'':'，共 '+draft.orbitLimit+' 圈'}，每人 ${fmt(draft.startingStack)} 筹码。初始盲注 ${draft.smallBlind} / ${2*draft.smallBlind}，每人前注 ${draft.ante}。${draft.mode==='squid'?'每只赏金 '+draft.bounty+' 个大盲。':''}</p></div>
     <div class="panel-actions"><button class="soft" data-do="new-tab">取消</button>
     <button class="action gold" data-do="confirm">确认开局</button></div>`,'confirm','refresh')
 }
@@ -103,7 +112,7 @@ export function ranking({game:g,options}) {
   const isPaid=fish?.remaining===0
   return frame(over?'最终排名':'本场排名',`<div class="scroll">
     <div class="place">${icon('trophy')}${summary}</div>
-    <p class="rank-info">${modeName[g.mode]} · ${g.mode!=='knockout'?'第 '+g.orbit+' / 10 圈 · ':''}第 ${g.handNo} 手${!g.result?' · 按手前筹码':''}</p>
+    <p class="rank-info">${modeName[g.mode]} · ${g.mode!=='knockout'?'第 '+g.orbit+' / '+g.orbitLimit+' 圈 · ':''}第 ${g.handNo} 手${!g.result?' · 按手前筹码':''}</p>
     ${fish?`<div class="fish-round">${icon('squid')} 第 ${fish.round} 批　${isPaid?'赏金已结算':over?'未发完，免付赏金':'还剩 '+fish.remaining+' / '+fish.total+' 只'}　${fmt(fish.unit)} / 只</div>`:''}
     <div class="leaderboard">
     <div><b>名次</b><span>牌手</span>${fish?'<span>鱿鱼</span>':''}<span>筹码</span><span>净额</span></div>
@@ -155,7 +164,7 @@ function chipTrend(game,past,id) {
     <div><span>${from?'第 '+from+' 手':'开局'}　${fmt(values[0])}</span><span>第 ${last} 手　${fmt(values[values.length-1])}</span></div>
     </div>`
 }
-export function profile({game:g,stats,options,past},id) {
+export function profile({game:g,stats,options,past,book},id) {
   const player = g.players[id]
   const {played,won,biggest} = stats[id]
   const balance = player.stack + (g.result?0:player.committed) - options.startingStack
@@ -168,7 +177,10 @@ export function profile({game:g,stats,options,past},id) {
     <strong>${coin}${fmt(player.stack)}</strong></div>
     <p>${id?styleTexts[id-1]:`${options.seats} 人桌，每人起始 ${fmt(options.startingStack)} 筹码，${options.escalating?'每 8 手升一次盲注':'固定盲注'}。`}</p>
     <div class="stats">${[['已完成',played+' 手'],['获胜',won+' 手'],['累计净额',signed(balance)],['单手最高净赢',fmt(biggest)]].map(([k,v])=>`<span>${k}<b>${v}</b></span>`).join('')}</div>
+    <h3 class="sample-head">累计数据 · ${book.career.totals[id].hands} 手</h3>
+    ${metricGrid(book.career.totals[id])}
     ${chipTrend(g,past,id)}
+    ${!id?`<button class="soft open-history" data-do="stats">${icon('graph')}战绩中心</button>`:''}
     ${!id?`<button class="soft open-history" data-do="ranking">${icon('trophy')}查看本场排名</button>`:''}
     </div>`,'profile','graph')
 }

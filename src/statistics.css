@@ -1,0 +1,80 @@
+/* Player data is kept separate from the betting controls. */
+.panel.statistics{width:min(586px,100%)}
+.profit{color:#6edebb}.loss{color:#ffa19a}
+.panel .stat-content{padding-top:18px}
+.stat-content .note:first-child{margin-top:0}
+.stat-content .empty-stat{color:var(--quiet);padding:29px 8px;text-align:center;font-size:.94em}
+.totals,.metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.totals span{text-align:center;color:#a6b9bd;font-size:.88em}
+.totals span+span{border-left:1px solid var(--line)}
+.totals b{display:block;color:var(--light);font-size:1.65em;margin-top:.16em}
+.career-chart{margin:18px 0 14px;background:#08161d;border-radius:12px;padding:14px;border:1px solid #9ac4bd25}
+.career-chart>div,.map-info,.map-key,.past-match,.dictionary summary,.custom-game label{display:flex;align-items:center;justify-content:space-between;gap:.65em}
+.career-chart small,.metric-grid span,.past-match small{color:#a1b5bc}
+.career-chart svg{width:100%;margin:5px 0}
+.profile h3.sample-head{font-size:.9em;margin:18px 0 9px}
+.metric-grid{gap:7px}
+.metric-grid div{background:#07131c90;text-align:center;border-radius:9px;padding:11px 1px;display:flex;flex-direction:column;gap:.24em}
+.metric-grid small{color:#e8c886;font-weight:600;font-size:.88em}
+.metric-grid b{font-size:clamp(13px,3.6vw,18px);overflow-wrap:anywhere}
+.metric-grid span{font-size:.76em}
+.dictionary summary{cursor:pointer;padding:16px 0 4px;color:#c4d4d7}
+.dictionary summary::-webkit-details-marker{display:none}
+.dictionary[open] .icon{transform:rotate(180deg)}
+.dictionary p{font-size:.88em;margin:10px 0}
+.dictionary b{display:block;color:var(--gold)}
+.stat-table{width:100%;margin-top:16px;border-collapse:collapse}
+.stat-table td,.stat-table th{text-align:right;padding:1em .2em;border-bottom:1px solid #e2e6df16;font-size:.92em}
+.stat-table th:first-child{text-align:left;color:var(--gold)}
+.stat-table thead th{color:#aebfc4;font-weight:500}
+.map-key{margin:.2em 0 15px;font-size:.9em;color:var(--quiet)}
+.map-key b{margin-right:auto;color:#fff}
+.hand-map{display:grid;grid-template-columns:repeat(13,1fr);gap:2px;width:min(100%,max(350px,50vh));margin:auto}
+.hand-map button{font:550 clamp(9px,2.25vw,13px) Arial,sans-serif;aspect-ratio:1;border-radius:4px;color:#83949d;background:linear-gradient(var(--heat),var(--heat)),#1d2a35}
+.hand-map .diagonal{background-color:#384148;color:#e0e3dd}
+.hand-map .sampled{color:white}
+.hand-map button:hover,.hand-map [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--gold);color:#fff6df}
+.map-info{position:sticky;bottom:0;margin-top:12px;padding:10px 13px;background:#08141b;color:var(--quiet);font-size:.92em;border-radius:8px}
+.map-info b{font-size:1.18em;color:var(--gold)}
+.past-match{padding:16px 0; border-bottom:1px solid #ffffff12;font-size:.94em}
+.past-match small{display:block;margin-top:.4em}
+.past-match span:first-child{flex:1}
+.past-match strong{width:26%;text-align:right}
+.custom-game{display:grid;grid-template-columns:1fr 1fr;gap:12px 15px;margin:18px 0 12px}
+.custom-game label{flex-wrap:wrap;color:#d4dee1;font-size:.93em;gap:5px}
+.custom-game small{font-size:.82em;color:var(--quiet)}
+.custom-game input{width:100%;padding:.56em .72em;background:#080f17;border:1px solid #9caaae52;border-radius:8px;color:#ffe4a3;font-size:1.08em}
+.custom-game input:invalid{border-color:#ed7d77}
+.metadata .stakes small{font-size:.86em}
+.hud-strip{position:absolute;left:50%;top:calc(100% - .13em);transform:translateX(-50%);display:flex;justify-content:space-evenly;align-items:center;font:600 12em Arial,sans-serif;background:#08161ded;color:#83e2c1;min-width:100%;padding:.35em .13em;border-radius:0 0 .74em .74em;white-space:nowrap;box-shadow:0 4px 7px #0004}
+.hud-strip b{color:#dce4ea}.hud-strip span:nth-child(3){color:#f2c98c}.hud-strip span:last-child{color:#b6cdff}
+.hud-on .seat:not(.inactive) .plate{border-bottom-left-radius:5px;border-bottom-right-radius:5px}
+.hud-on .seat .thinking,.hud-on .seat .win-tag{top:-.6em;bottom:auto;left:29%}
+@media(max-width:1260px){nav button[data-do=stats] span{display:none}}
+@media(max-width:1190px){nav button span{display:none}}
+@media(max-width:1050px){.metadata .icon{display:none}.metadata .stakes>span{display:none}}
+@media(max-width:750px){.metadata .stakes{gap:3px}.metadata .stakes>span{display:none}}
+.compact .metadata .stakes>span{display:none}
+.compact .metadata .stakes{grid-column:1/-1}
+.compact .metadata .stakes small{font-size:.88em}
+.compact .hud-strip{font-size:13.3em;letter-spacing:-.035em;padding:.19em 0;gap:.04em}
+.compact.hud-on .seat .thinking,.compact.hud-on .seat .win-tag{top:-.45em}
+.compact.hud-on .crowded .seat.pos-1,.compact.hud-on .crowded .seat.pos-5{top:29.2%}
+.compact.hud-on .crowded .seat.pos-2,.compact.hud-on .crowded .seat.pos-4{top:9%}
+.compact.hud-on .crowded .seat.pos-3{top:9%}
+.compact.hud-on .crowded .wager.pos-1,.compact.hud-on .crowded .wager.pos-5{top:40%}
+.compact.hud-on .crowded .seat{font-size:.58em}
+.compact.hud-on .crowded .hud-strip{font-size:13.6em}
+.compact nav button[data-do=sound]{display:none}
+@media(max-width:436px){
+ .metric-grid{gap:4px}
+ .metric-grid span{font-size:.72em}
+ .metric-grid b{font-size:1em}
+ .stat-table td,.stat-table th{font-size:.78em}
+ .hand-map{gap:1px}
+ .hand-map button{font-size:clamp(7px,2.14vw,10px);border-radius:2.5px}
+ .custom-game{gap:10px}
+ .custom-game small{font-size:.75em}
+ .custom-game input{font-size:16px}
+ .past-match{font-size:.88em}
+}

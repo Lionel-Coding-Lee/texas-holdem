@@ -5,13 +5,14 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { webPage, windowsTargets } from '../scripts/artifacts.js'
+import { versionedFile } from '../scripts/version.js'
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)))
 const dest = 'build/windows'
 const sdk = dest + '/sdk'
 const sdkFile = dest + '/sdk.zip'
-const version = '1.0.3485.44'
-const url = `https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/${version}/microsoft.web.webview2.${version}.nupkg`
+const sdkVersion = '1.0.3485.44'
+const url = `https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/${sdkVersion}/microsoft.web.webview2.${sdkVersion}.nupkg`
 const checksum = 'bc09150b179246ac90189649b13be8e6b11b3ac200e817e18df106e1f3cf489e'
 const run = (exe, ...args) => execFileSync(exe,args,{stdio:'inherit'})
 const node = (...args) => run(process.execPath,...args)
@@ -56,7 +57,8 @@ else run('tar','-xf',sdkFile,'-C',sdk,...parts)
 const licenses = ['THIRD_PARTY_NOTICES.txt',sdk+'/LICENSE.txt',sdk+'/NOTICE.txt']
   .map(f=>readFileSync(f,'utf8')).join('\n\n')
 writeFileSync(dest+'/licenses.txt',licenses)
-const template = readFileSync('windows/app.rc','utf8')
+writeFileSync(dest+'/app.manifest',versionedFile('windows/app.manifest'))
+const template = versionedFile('windows/app.rc')
 const built=[]
 for (const {arch,cpu,exe:filename} of windowsTargets) {
   console.log('正在构建 '+filename)

@@ -32,7 +32,8 @@ export function createGame({
   names = ['你', '林', '乔', '安', '晴', '齐'],
   startingStack = 2000,
   smallBlind = 10,
-  bigBlind = 20,
+  bigBlind = smallBlind * 2,
+  ante = 0,
   dealer = 0,
   stacks = names.map(() => startingStack),
 } = {}, rng = Math.random) {
@@ -47,7 +48,7 @@ export function createGame({
     throw new RangeError('筹码数必须是非负整数')
   }
   const players = names.map((name, id) => ({ id, name, stack: stacks[id] }))
-  return startHand({ players, dealer, smallBlind, bigBlind, handNo: 0 }, rng)
+  return startHand({ players, dealer, smallBlind, bigBlind, ante, handNo: 0 }, rng)
 }
 
 export function nextHand(state, rng = Math.random) {
@@ -56,10 +57,13 @@ export function nextHand(state, rng = Math.random) {
 }
 
 function startHand(state, rng) {
-  const { smallBlind, bigBlind } = state
+  const { smallBlind, bigBlind, ante = 0 } = state
   if (!Number.isSafeInteger(smallBlind) || !Number.isSafeInteger(bigBlind)
       || smallBlind <= 0 || bigBlind < smallBlind) {
     throw new RangeError('盲注须为正整数且大盲不小于小盲')
+  }
+  if (!Number.isSafeInteger(ante) || ante < 0 || ante > bigBlind) {
+    throw new RangeError('前注须为零至大盲之间的整数')
   }
   const players = state.players.map(({ id, name, stack }) => ({
     id, name, stack, out: stack === 0, cards: [],
@@ -86,26 +90,33 @@ function startHand(state, rng) {
     players[recipient].cards.push(deck.pop())
   }
   Object.assign(state, {
-    players, deck, dealer, sb, bb, handNo: state.handNo + 1,
+    players, deck, dealer, sb, bb, ante, handNo: state.handNo + 1,
     street: STREETS[0], actor: null, board: [], burns: [],
     currentBet: bigBlind, minRaise: bigBlind, pot: 0, history: [], result: null,
   })
-  contribute(state, players[sb], 'sb', Math.min(players[sb].stack, smallBlind))
-  contribute(state, players[bb], 'bb', Math.min(players[bb].stack, bigBlind))
+  if (ante) {
+    for (const p of players) {
+      if (!p.out) contribute(state, p, 'ante', Math.min(p.stack, ante))
+    }
+  }
+  if (players[sb].stack) contribute(state, players[sb], 'sb', Math.min(players[sb].stack, smallBlind))
+  if (players[bb].stack) contribute(state, players[bb], 'bb', Math.min(players[bb].stack, bigBlind))
   selectActor(state, bb)
   return state
 }
 
 function contribute(state, p, type, amount) {
   p.stack -= amount
-  p.bet += amount
+  // Antes count toward pot eligibility but never toward a preflop call.
+  if (type !== 'ante') p.bet += amount
   p.committed += amount
   state.pot += amount
   p.allIn = p.stack === 0
-  p.lastAction = {
+  const action = {
     street: state.street, type, player: p.id, amount, to: p.bet, allIn: p.allIn,
   }
-  state.history.push(p.lastAction)
+  if (type !== 'ante' || p.allIn) p.lastAction = action
+  state.history.push(action)
 }
 
 function selectActor(state, from) {
