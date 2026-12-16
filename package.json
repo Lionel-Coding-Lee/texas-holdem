@@ -1,0 +1,24 @@
+{
+  "name": "texas-holdem-offline",
+  "version": "1.1.0",
+  "description": "单机无限注德州扑克",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.js",
+    "test": "node --test",
+    "mac": "npm run build && bash mac/build.sh",
+    "win": "npm run build && node windows/build.js",
+    "verify:win": "node windows/verify.js 德州扑克.exe x64 && node windows/verify.js 德州扑克-ARM64.exe arm64",
+    "smoke:win": "node windows/smoke.js",
+    "smoke": "npm run build && node scripts/smoke.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.63.0",
+    "sharp": "0.34.5"
+  },
+  "dependencies": {
+    "poker-flopsolve": "0.4.1"
+  }
+}

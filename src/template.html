@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c161c">
+  <title>德州扑克 · Texas Hold’em</title>
+  <style>/*STYLE*/</style>
+</head>
+<body>
+  <div id="game">
+    <header id="header"></header>
+    <main id="stage" aria-label="牌桌">
+      <div class="scene">
+        <div class="rail" aria-hidden="true">
+          <div class="leather"></div>
+          <div class="felt"><div class="stitch"></div><div class="line"></div></div>
+        </div>
+        <div id="players"></div>
+        <div id="pot"></div>
+        <div id="board" aria-label="公共牌"></div>
+        <div id="round"></div>
+        <div id="hero" aria-label="你的手牌"></div>
+      </div>
+    </main>
+    <footer id="dock" aria-label="操作区"></footer>
+    <div id="announcer" class="sr-only" aria-live="polite"></div>
+  </div>
+  <div id="overlay" hidden></div>
+  <div id="toast" role="status"></div>
+  <script>/*GAME*/</script>
+</body>
+</html>

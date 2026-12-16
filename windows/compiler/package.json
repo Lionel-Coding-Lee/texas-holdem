@@ -1,0 +1,8 @@
+{
+  "name": "texas-holdem-win-toolchain",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "@zigc/cli": "0.14.1"
+  }
+}
