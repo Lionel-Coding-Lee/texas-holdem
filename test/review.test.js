@@ -39,7 +39,7 @@ function finish(g, moves, beforeAction) {
 test('只复盘自主行动，逐街对照实战策略，含前注、鱿鱼及自定义下注', () => {
   const g = table({ stacks: [600, 600, 600], ante: 3, squid: true })
   const seen = []
-  const hand = finish(g, ['call', 'call', 'check', 'check', 'check', 23, 'call', 'fold',
+  const hand = finish(g, ['call', 'call', 'check', 'check', 'check', 24, 'call', 'fold',
     'check', 'check', 'check', 'check'], live => {
     seen.push({ strategy: coachStrategy(live), board: live.board.slice(), index: live.history.length })
   })
@@ -47,7 +47,7 @@ test('只复盘自主行动，逐街对照实战策略，含前注、鱿鱼及�
   const rows = reviewHand(hand)
   assert.deepEqual(rows.map(r => r.street), ['preflop', 'flop', 'turn', 'river'])
   assert.deepEqual(rows.map(r => r.actual.type), ['call', 'raise', 'check', 'check'])
-  assert.equal(rows[1].actual.to, 23)
+  assert.equal(rows[1].actual.to, 24)
   assert.equal(rows[1].grade, '未覆盖')
   assert.equal(rows[1].lossBB, null)
   assert.ok(rows[0].bonus > 0)
@@ -136,9 +136,9 @@ test('短码面对超额全下只计算可争夺底池，差值以大盲计，�
 })
 
 test('即使只差一个筹码也不套用近邻金额的估值或频率，未覆盖不影响汇总', () => {
-  const [d] = reviewHand(finish(table(), [51, 'fold']))
-  assert.ok(d.actions.some(a => a.action.to === 50))
-  assert.deepEqual(d.actual, { type: 'raise', to: 51 })
+  const [d] = reviewHand(finish(table(), [41, 'fold']))
+  assert.ok(d.actions.some(a => a.action.to === 40))
+  assert.deepEqual(d.actual, { type: 'raise', to: 41 })
   assert.equal(d.grade, '未覆盖')
   for (const key of ['lossBB', 'pointsGap', 'actualProbability', 'score']) assert.equal(d[key], null)
   assert.equal(gradeAction(d, d.best).score, 100)
@@ -171,7 +171,7 @@ test('单挑河牌使用有限下注树，重试支持原始 bet 记录，自选
 
 test('汇总区分评分样本与 EV 样本，按街统计并按分数列出值得重试的决策', () => {
   const [chart] = reviewHand(finish(table(), ['fold']))
-  const [uncovered] = reviewHand(finish(table(), [51, 'fold']))
+  const [uncovered] = reviewHand(finish(table(), [41, 'fold']))
   const missed = reviewHand(finish(table({ stacks: [500, 2000] }),
     ['call', 'check', 'check', 'check', 'check', 'check', 1980, 'fold'])).at(-1)
   const optimal = gradeAction(missed, missed.best)

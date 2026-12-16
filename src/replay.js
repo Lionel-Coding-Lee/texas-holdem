@@ -1,5 +1,6 @@
 import { act, advance } from './engine.js'
 import { awardSquid } from './squid.js'
+import { makeReads } from './adaptive.js'
 
 // Input is a public snapshot, never the live engine. Index i means exactly
 // history[0..i) has happened. Keep navigation metadata separate from the
@@ -45,6 +46,11 @@ function opening(hand, seen) {
     handNo, mode, orbit, orbitLimit, dealer, sb, bb, smallBlind, bigBlind, ante, players,
     actor: null, street: 'preflop', currentBet: 0, minRaise: bigBlind,
     pot: 0, board: [], history: [], result: null,
+  }
+  if (hand.reads) state.reads = makeReads(hand.reads)
+  if (hand.startingPendingDealers) {
+    state.startingPendingDealers = hand.startingPendingDealers.slice()
+    state.pendingDealers = state.startingPendingDealers.slice()
   }
   if (mode === 'squid') {
     const fish = hand.startingSquid

@@ -4,6 +4,7 @@ import { DECK } from './evaluator.js'
 import { initSquid, awardSquid, prepareSquid } from './squid.js'
 import { beginBook, trackSettled, restoreBook } from './career.js'
 import { assess } from './study.js'
+import { makeReads } from './adaptive.js'
 
 export const ORBIT_LIMIT = 10
 export const defaults = {
@@ -40,10 +41,13 @@ export function newSession(settings = {}, prefs = preferences, previous = null) 
   game.orbit = 1
   game.orbitLimit = options.orbitLimit
   game.pendingDealers = seatedIds(game).filter(id => id !== game.dealer)
+  game.startingPendingDealers = game.pendingDealers.slice()
+  const book = beginBook(previous)
+  game.reads = makeReads(book.career.totals.slice(0, seats))
   game.eliminations = game.players.map(() => null)
   if (game.mode === 'squid') initSquid(game, options.bounty)
   return {
-    game, options, prefs: { ...preferences, ...prefs }, past: [], book: beginBook(previous),
+    game, options, prefs: { ...preferences, ...prefs }, past: [], book,
     drills: previous?.drills?.slice() ?? [],
     stats: names.slice(0, seats).map(() => ({ played: 0, won: 0, biggest: 0 })),
   }
@@ -102,6 +106,8 @@ export function snapshot(game) {
   return {
     handNo, board, result, pot, history, dealer, sb, bb, bigBlind, smallBlind, ante,
     orbit: game.orbit, orbitLimit: game.orbitLimit, mode: game.mode, startingSquid: startingSquid(game),
+    ...(game.reads ? {reads:makeReads(game.reads)} : {}),
+    ...(game.startingPendingDealers ? {startingPendingDealers:game.startingPendingDealers.slice()} : {}),
     players: players.map(p => ({
       id: p.id, name: p.name, out: p.out, folded: p.folded, committed: p.committed,
       startingStack: p.stack - netChange(p, result),
@@ -126,6 +132,8 @@ export function startNext(session) {
     game.pendingDealers = seatedIds(game)
   }
   game.pendingDealers = game.pendingDealers.filter(id => id !== game.dealer)
+  game.startingPendingDealers = game.pendingDealers.slice()
+  game.reads = makeReads(session.book.career.totals.slice(0,game.players.length))
   return true
 }
 

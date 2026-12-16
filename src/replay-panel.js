@@ -40,7 +40,7 @@ function advice(d, trial=null) {
   return `<div class="judgement">
     <div class="rating ${p.score!==null&&p.score<95?'poor':''}">${value}</div>
     <div><b>${trial?'本次选择':'当时选择'} · ${label(p,p.actual)}　${p.grade}</b>
-    <small>${p.lossBB===null?(p.score===null?'该金额未评分':'翻前经验评分'):'估计 EV 差 '+loss(p.lossBB)}${trial?' · 原评分 '+(d.score??'—'):''}</small></div>
+    <small>${p.lossBB===null?(p.score===null?'该行动未评分':p.rankAware?'按名次评分':'翻前经验评分'):'估计 EV 差 '+loss(p.lossBB)}${trial?' · 原评分 '+(d.score??'—'):''}</small></div>
     <button data-do="re-try" class="soft">${icon('refresh')}重试</button>
   </div>
   <p class="explain">${p.reason}</p>
@@ -72,7 +72,7 @@ function report(s) {
     ${misses.length?misses.map(d=>`<button class="review-item" data-do="re-open" data-hand="${d.handNo}" data-at="${d.index}">
       <span><b>第 ${d.handNo} 手 · ${streetName[d.street]} · ${d.starting}</b><small>${label(d,d.actual)} → ${label(d,d.best)}</small></span>
       <strong>${d.score} 分</strong>${icon('arrow')}</button>`).join(''):'<p class="note">暂无可回放的低分决策。</p>'}
-    <p class="note">建议动作与实际动作的估值每相差跟注后可争夺底池的 1%，约扣 1 分。低于 95 分列入复习。EV 差只合计可估值的 ${sum.evCount} 次决策，不等于实际输赢。翻前经验分和 ${sum.uncovered} 次未覆盖的下注尺寸不计入 EV 差。${sum.skipped?'无法还原 '+sum.skipped+' 手牌谱。':''}</p>
+    <p class="note">估值相差跟注后可争夺底池的 1%，约扣 1 分。低于 95 分列入复习。EV 差只合计可估值的 ${sum.evCount} 次决策，不等于实际输赢。翻前经验分、${sum.rankCount} 次名次调整和 ${sum.uncovered} 次未覆盖的行动不计入 EV 差。${sum.skipped?'无法还原 '+sum.skipped+' 手牌谱。':''}</p>
   </div>`
 }
 function vault(s) {

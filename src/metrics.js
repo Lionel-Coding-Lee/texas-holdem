@@ -4,7 +4,7 @@ export function emptyMetrics() {
   return {
     hands: 0, won: 0, net: 0, bb: 0, vpip: 0, pfr: 0,
     threeBet: 0, threeBetOpp: 0, aggressive: 0, calls: 0,
-    cbet: 0, cbetOpp: 0, sawFlop: 0, showdown: 0, wonShowdown: 0,
+    cbet: 0, cbetOpp: 0, sawFlop: 0, showdown: 0, wonShowdown: 0, folds:0, foldOpp:0,
   }
 }
 
@@ -85,6 +85,10 @@ export function trackHand(metrics, hand, id = 0) {
   }
   for (const a of hand.history) {
     if (a.street === 'preflop' || a.player !== id) continue
+    if (['call','fold','raise'].includes(a.type)) {
+      metrics.foldOpp = (metrics.foldOpp ?? 0) + 1
+      if (a.type==='fold') metrics.folds = (metrics.folds ?? 0) + 1
+    }
     if (aggressive(a)) metrics.aggressive++
     if (a.type === 'call' && a.amount > 0) metrics.calls++
   }

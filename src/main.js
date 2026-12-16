@@ -1,6 +1,8 @@
 import { legalActions } from './engine.js'
 import { newSession, save, load, step, startNext, ended, defaults } from './session.js'
 import { coachStrategy } from './review.js'
+import { rangeFor } from './bots.js'
+import { rangeBody } from './ranges.js'
 import { reviewController } from './replay-panel.js'
 import { $, draw, dock, header, showAmount, place } from './table.js'
 import { frame, settings, help, profile, historyPanel, restart, ranking, analysisPanel, record } from './panels.js'
@@ -140,11 +142,6 @@ function simulateRest() {
   run()
 }
 
-function analyse() {
-  if (!isMyTurn()) return
-  panel(analysisPanel(game,coachStrategy(game)))
-}
-
 function panel(html,keep=false) {
   clearTimeout(timer)
   if (!modalOpen()) opener = document.activeElement
@@ -200,7 +197,14 @@ function handle(cmd,data={}) {
       draw(session)
       persist()
       return statistics(true)
-    case 'analysis': return analyse()
+    case 'analysis':
+      if(game.actor===0) return panel(analysisPanel(game,coachStrategy(game)))
+      return
+    case 'range': {
+      const grid=rangeFor(game,0)
+      if (grid) panel(frame('翻前范围',rangeBody(game,grid,data.id),'statistics range-view','cards'),!!data.id)
+      return
+    }
     case 'ranking': return panel(ranking(session))
     case 'to-end': return simulateRest()
     case 'sound':

@@ -217,12 +217,14 @@ export function analysisPanel(g, strategy) {
   const {actions,model,equity,equityModel} = strategy
   const denom = n => (n>0?'+':'') + Number(n.toFixed(1)).toLocaleString('en-US')
   const method = {
-    preflop:'翻前起手牌表',
+    preflop:'翻前位置范围',
+    'push-fold':'单挑短码 · 推弃近似均衡',
     estimate:'胜率与对手响应估计',
     showdown:equityModel==='enumerated'?'摊牌组合穷举':'摊牌抽样',
     'river-solver':'单挑河牌 · 近似 GTO 求解',
   }[model]
   const explanation = {
+    'push-fold':'此模型只比较小盲按有效筹码推牌或弃牌，以及大盲的跟注或弃牌。摊牌权益来自固定抽样，未纳入小额开池或跛入。',
     preflop:'根据起手牌、位置和下注压力估算各动作的相对价值。翻前数值为经验估计，不能当作精确收益。',
     estimate:'根据可能的底牌、剩余公共牌和对手响应估计。后续各轮的下注会影响实际收益。',
     showdown:'根据假设的对手范围计算跟注后可获得的底池份额。平局按分得的比例计入，已投入的筹码视作沉没成本。',
@@ -240,8 +242,11 @@ export function analysisPanel(g, strategy) {
     <div class="lines"><div><span>行动</span><span>建议频率</span><span>${model==='preflop'?'相对分值':'估计 EV'}</span></div>
     ${actions.map(({action,probability,ev})=>`<div>
     <b>${label(action)}</b><span><i><i style="width:${probability*100}%"></i></i>${+(probability*100).toFixed(1)}%</span><strong class="${ev>0?'plus':''}">${denom(ev)}</strong></div>`).join('')}</div>
-    <p class="note">${explanation}${g.squid?'已考虑独赢主池时鱿鱼的预估价值。':''}</p>
-    <p class="note">建议按挑战难度、均衡风格计算。${model==='preflop'?'各动作分值以弃牌为零。':'EV 表示此刻采取该动作的预期净筹码，弃牌为零。'}</p>
+    ${strategy.spot?'<button class="open-history soft" data-do="range">查看 '+strategy.spot.position+' 位起手范围 '+icon('arrow')+'</button>':''}
+    <p class="note">${explanation}${strategy.nextStreet?'已按 '+strategy.futureCards+' 种下一张公共牌估计'+streetName[strategy.nextStreet]+'时的应对。':''}${g.squid?(strategy.finalHand&&g.squid.remaining>1?'这是最后一手，本批无法发完，鱿鱼价值按零计算。':'已考虑独赢主池时鱿鱼的预估价值。'):''}</p>
+    ${strategy.rankAware?'<p class="models">'+(strategy.protectLead?'弃牌即可锁定第一。':'末圈频率已考虑名次。')+'估值仍按筹码计算。</p>':''}
+    ${strategy.readHands && !['push-fold','river-solver'].includes(model)?'<p class="note">参考对手累计 '+fmt(strategy.readHands)+' 手公开记录。小样本会降低权重。</p>':''}
+    <p class="note">建议按挑战难度、均衡风格计算。${model==='preflop'?'各动作分值以弃牌为零。':'EV 表示此刻采取该动作的预期净筹码，弃牌为零。'}${model==='push-fold'?'本次使用 '+strategy.iterations+' 轮 CFR+，仅对当前简化模型求解。':''}</p>
   </div><div class="panel-actions"><button class="action gold" data-do="close">返回牌桌</button></div>`,'analysis','graph')
 }
 

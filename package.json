@@ -1,6 +1,6 @@
 {
   "name": "texas-holdem-offline",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "单机无限注德州扑克",
   "private": true,
   "type": "module",

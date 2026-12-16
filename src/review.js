@@ -39,9 +39,22 @@ function actionLabel(d, action) {
 
 function explanation(d) {
   if (d.grade === '未覆盖') {
+    if (d.model === 'push-fold') return '短筹码推弃模型只比较按有效筹码全下与弃牌。本次选择未覆盖，不评分。'
     return '本次分析未覆盖' + actionLabel(d, d.actual) + ' 这个金额，暂不评分。可选表中金额重试。'
   }
   const best = actionLabel(d, d.best)
+  if (d.rankAware) {
+    const goal = d.protectLead ? '最后一手，弃牌能锁定第一名。' :
+      '最后一圈，考虑名次后优先' + best + '。'
+    return goal + (d.model === 'preflop' ? '评分兼顾名次和起手牌表分值。' :
+      '评分优先考虑名次。表中保留原始筹码 EV，本次不计入 EV 差。')
+  }
+  if (d.model === 'push-fold') {
+    const depth = Number(d.depth.toFixed(2)) + ' BB'
+    const spot = d.equity == null ? '只比较按有效筹码全下和弃牌' :
+      '面对全下，估计权益为 ' + percent(d.equity) + '，跟注门槛为 ' + percent(d.odds)
+    return '单挑有效筹码 ' + depth + '，' + spot + '。按推弃模型优先' + best + '。'
+  }
   const bonus = d.bonus > 0 ? '已计入鱿鱼赏金估算。' : ''
   if (d.model === 'preflop') {
     const pressure = d.raises ? '本轮已有 ' + d.raises + ' 次加注' : '本轮还无人加注'
@@ -68,16 +81,23 @@ export function gradeAction(decision, move) {
   const chosen = decision.actions.find(a => same(a.action, actual))
   const best = decision.actions.find(a => same(a.action, decision.best))
   const chart = decision.model === 'preflop'
-  const gap = chosen ? Math.max(0, value(best) - value(chosen)) : null
+  const gap = chosen ? Math.max(0, ...decision.actions.map(a => value(a) - value(chosen))) : null
+  // At a placement-sensitive decision compare against the preferred action
+  // after reweighting. Count only a shortfall in either dimension, not the
+  // chip opportunity cost of the preferred action itself (e.g. a title lock).
+  const deviation = chosen && decision.rankAware ? Math.max(0,
+    best.placement - chosen.placement, (value(best) - value(chosen)) / decision.contestable)
+    : gap === null ? null : gap / decision.contestable
   // One point per percentage point of the contestable pot after calling.
   // Chart values already scale with this pot, but are not chip EVs.
-  const score = gap === null ? null : gap === 0 ? 100 :
-    Math.max(0, Math.min(99, Math.round(100 * (1 - gap / decision.contestable))))
+  const score = deviation === null ? null : deviation === 0 ? 100 :
+    Math.max(0, Math.min(99, Math.round(100 * (1 - deviation))))
   const grade = score === null ? '未覆盖' : score === 100 ? '最佳' : score >= 95 ? '合理' :
     score >= 85 ? '可改进' : '明显偏差'
   const graded = {
     ...decision, actual, score, grade, actualProbability: chosen?.probability ?? null,
-    lossBB: chart || gap === null ? null : gap / decision.bigBlind,
+    lossBB: chart || gap === null || decision.rankAware ? null : gap / decision.bigBlind,
+    chipLossBB: chart || gap === null ? null : gap / decision.bigBlind,
     pointsGap: chart ? gap : null,
   }
   return { ...graded, reason: explanation(graded) }
@@ -94,12 +114,15 @@ export function reviewDecision(hand, index) {
   const state = replayAt(hand, index)
   const me = state.players[0]
   const legal = legalActions(state)
-  const { model, equityModel, equity, actions: policy, bonus, terminal } = coachStrategy(state)
-  const actions = policy.map(({ action, probability, ev }) => ({
-    action, probability, ev: model === 'preflop' ? null : ev, points: model === 'preflop' ? ev : null,
+  const strategy = coachStrategy(state)
+  const { model, equityModel, equity, bonus, terminal, rankAware, readHands, nextStreet, futureCards } = strategy
+  const actions = strategy.actions.map(({ ev, ...option }) => ({
+    ...option, ev: model === 'preflop' ? null : ev, points: model === 'preflop' ? ev : null,
   }))
-  const best = actions.reduce((a, b) => value(b) > value(a) ||
-    (value(b) === value(a) && b.probability > a.probability) ? b : a)
+  const best = actions.reduce((a, b) => {
+    if (rankAware && b.probability !== a.probability) return b.probability > a.probability ? b : a
+    return value(b) > value(a) || (value(b) === value(a) && b.probability > a.probability) ? b : a
+  })
   // An oversized shove can contain chips we cannot win. Include only our
   // own eligible layers when stating the break-even price and grading.
   const cap = me.committed + legal.callAmount
@@ -111,7 +134,8 @@ export function reviewDecision(hand, index) {
     opponents: state.players.filter(p => p.id !== 0 && !p.out && !p.folded).length,
     raises: state.history.filter(a => a.street === state.street && a.type === 'raise').length,
     contestable, odds: legal.callAmount / contestable, bonus, terminal, model, equityModel, equity,
-    best: best.action, actions,
+    rankAware, readHands, nextStreet, futureCards, protectLead: !!strategy.protectLead,
+    depth: strategy.spot?.depth ?? null, best: best.action, actions,
   }, move)
 }
 
@@ -120,14 +144,15 @@ export function reviewHand(hand) {
 }
 
 function totals(rows) {
-  let points = 0, scored = 0, loss = 0, evCount = 0
+  let points = 0, scored = 0, loss = 0, evCount = 0, rankCount = 0
   for (const d of rows) {
     if (d.score !== null) { scored++; points += d.score }
+    if (d.score !== null && d.rankAware) rankCount++
     if (d.lossBB !== null) { evCount++; loss += d.lossBB }
   }
   return {
     total: rows.length, scored, score: scored ? Math.round(points / scored) : null,
-    uncovered: rows.length - scored, evCount, lossBB: evCount ? loss : null,
+    uncovered: rows.length - scored, evCount, rankCount, lossBB: evCount ? loss : null,
   }
 }
 

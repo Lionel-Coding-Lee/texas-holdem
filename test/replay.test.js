@@ -15,6 +15,7 @@ function seeded(seed) {
 
 function visible(game) {
   const { deck, burns, pendingDealers, eliminations, ...state } = structuredClone(game)
+  if (state.startingPendingDealers) state.pendingDealers=state.startingPendingDealers.slice()
   for (const p of state.players) {
     if (p.id !== 0 && (!game.result?.showdown || p.folded || p.out)) p.cards = []
   }

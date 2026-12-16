@@ -1,6 +1,9 @@
 import { legalActions } from './engine.js'
 import { DECK, score } from './evaluator.js'
 import { riverStrategy } from './river-solver.js'
+import { handRank } from './preflop-hands.js'
+import { preflopStrategy, preflopRange } from './preflop.js'
+import { finalHand, nextStreetValue, rankPolicy, tableReads } from './adaptive.js'
 
 const styles = [
   { name: '紧凶型', range: 0.83, aggression: 0.87, bluff: 0.12 },
@@ -18,31 +21,6 @@ function styleFor(seat) {
 
 export function botStyle(seat) {
   return styleFor(seat).name
-}
-
-// Approximate starting-hand order for a short-handed table. Suited hands above
-// the diagonal, offsuit below it. Smaller numbers enter tighter ranges.
-const startingHands = [
-  //  A   K   Q   J   T   9   8   7   6   5   4   3   2
-  [   1,  3,  5,  7,  9, 15, 18, 20, 23, 16, 19, 22, 24 ],
-  [   4,  1,  6,  9, 12, 20, 28, 31, 35, 38, 42, 45, 48 ],
-  [   8, 11,  2, 10, 14, 23, 32, 40, 45, 49, 53, 57, 61 ],
-  [  12, 17, 19,  3, 13, 21, 31, 42, 50, 55, 59, 63, 66 ],
-  [  16, 22, 25, 24,  6, 17, 27, 38, 49, 59, 63, 67, 70 ],
-  [  26, 33, 39, 37, 32,  8, 20, 30, 42, 55, 66, 70, 73 ],
-  [  29, 46, 51, 49, 45, 41, 11, 23, 33, 46, 58, 69, 76 ],
-  [  33, 52, 61, 62, 57, 54, 48, 14, 26, 37, 49, 62, 74 ],
-  [  37, 56, 68, 74, 70, 66, 60, 54, 18, 29, 40, 52, 65 ],
-  [  34, 60, 72, 79, 82, 78, 73, 67, 58, 21, 32, 43, 55 ],
-  [  40, 64, 75, 83, 87, 90, 85, 80, 71, 65, 24, 41, 54 ],
-  [  44, 68, 79, 86, 91, 94, 95, 91, 84, 78, 74, 27, 60 ],
-  [  48, 71, 82, 89, 93, 96, 99,100, 97, 92, 87, 83, 30 ],
-]
-const ranks = 'AKQJT98765432'
-function handRank(a, b) {
-  const x = ranks.indexOf(a[0]), y = ranks.indexOf(b[0])
-  const high = Math.min(x, y), low = Math.max(x, y)
-  return a[1] === b[1] ? startingHands[high][low] : startingHands[low][high]
 }
 
 const clamp = (v, low, high) => Math.min(high, Math.max(low, v))
@@ -64,7 +42,8 @@ function context(state, seat, level, rng) {
   const bonus = squidValue(state, me, pot)
   return {
     state, me, opponents, legal, level, rng, behind, effective, cap, pot, terminal, bonus,
-    style: styleFor(seat), blind: state.bigBlind, odds: legal.callAmount / pot,
+    ...tableReads(state, opponents, level, styleFor(seat)),
+    blind: state.bigBlind, odds: legal.callAmount / pot,
   }
 }
 
@@ -72,7 +51,7 @@ function context(state, seat, level, rng) {
 // payment. Discount later settlement, short debtors and uncertain eliminations.
 function squidValue(state, me, pot) {
   const q = state.squid
-  if (!q?.remaining) return 0
+  if (!q?.remaining || (q.remaining > 1 && finalHand(state))) return 0
   const due = q.total * q.unit
   const protection = q.counts[me.id] ? 0 : Math.min(me.stack, due)
   const income = state.players.reduce((n, p) => n + (p !== me && !q.counts[p.id]
@@ -82,9 +61,8 @@ function squidValue(state, me, pot) {
 }
 
 function raiseTo(ctx, to) {
-  const { legal, blind, effective } = ctx
-  const unit = Math.max(1, Math.round(blind / 4))
-  const target = to >= 0.55 * effective ? effective : Math.round(to / unit) * unit
+  const { legal, effective } = ctx
+  const target = Math.min(effective, Math.round(to))
   return clamp(target, legal.minRaiseTo, legal.maxRaiseTo)
 }
 
@@ -112,71 +90,29 @@ function mix(ctx, passiveEV, raises, pure = false) {
   return choices.map(({ action, ev }, i) => ({ action, ev, probability: weights[i] / total }))
 }
 
-// Positions and pressure give break-even ranges, not showdown equity. Map the
-// signed distance from each boundary to an approximate fraction of the pot.
-// All-in calls bypass this chart and simulate cards to showdown instead.
-function preflop(ctx) {
-  const { state, me, legal, style, blind, effective, odds, behind, level, pot, bonus } = ctx
-  const rank = handRank(...me.cards)
-  const raises = state.history.filter(isRaise)
-  const headsUp = state.players.filter(p => !p.out).length === 2
-  const depth = effective / blind
-  const personality = headsUp ? (1 + style.range) / 2 : style.range
-  const range = personality * (level === 'easy' ? 1.26 : 1)
-  let cutoff, attack, size
-  if (!raises.length) {
-    const limpers = state.history.filter(a => a.type === 'call').length
-    const opening = headsUp ? 75 : me.id === state.sb ? 48 : 45 * 0.78 ** behind
-    const steal = me.id === 6 && !behind && !limpers ? 1.22 : 1
-    cutoff = (opening + Math.min(3, limpers) * 3) * range * steal
-    attack = (legal.canCheck ? 19 : opening / (1 + 0.18 * limpers)) * range * steal
-    size = depth <= 11 ? effective : (2.5 + limpers + (behind > 1 ? 0.5 : 0)) * blind
-  } else {
-    const pressure = Math.min(effective, state.currentBet) / blind
-    const discount = clamp(0.30 / odds, 0.8, 2.1)
-    const steal = raises[0].player === state.dealer || raises[0].player === state.sb
-    let position = behind === 0 ? 1.18 : 1
-    if (raises.length > 1) position *= headsUp ? 1.55 : 0.82
-    else if (me.id === state.bb) position = headsUp ? 2.55 : steal ? 1.8 : 1.45
-    position = 1 + (position - 1) * Math.min(1, 7 / pressure)
-    cutoff = (2 + 49 / pressure ** 0.8) * range * discount * position
-    attack = Math.min(9, cutoff * 0.33)
-    const last = state.history.indexOf(raises[raises.length - 1])
-    const callers = state.history.slice(last + 1).filter(a => a.type === 'call').length
-    size = state.currentBet * ((behind ? 3.25 : 2.75) + callers)
-    if (depth <= 14 || size > effective * 0.38) size = effective
-  }
-  const fair = 1 / (ctx.opponents.length + 1)
-  const share = legal.canCheck ? fair * (1.45 - rank / 100)
-    : clamp(odds + 0.32 * (1 - rank / Math.max(4, cutoff)), Math.min(0.12, fair), 0.85)
-  const passiveEV = (share - odds) * pot + share * bonus
-  const options = []
-  if (legal.canRaise && effective > state.currentBet) {
-    const to = raiseTo(ctx, size)
-    const blocker = raises.length === 1 && me.cards.some(c => c[0] === 'A')
-    const edge = clamp(0.18 * (1 - rank / Math.max(3, attack)), blocker ? -0.12 : -0.40, 0.18)
-    options.push({ to, ev: Math.max(me.bet - to, passiveEV + pot * edge + bonus * 0.05) })
-  }
-  return { model: 'preflop', equityModel: 'chart', equity: null, actions: mix(ctx, passiveEV, options) }
-}
-
 // Infer ranges exclusively from public action. The wide tail keeps bluffs
 // possible even after a large raise.
 function readRange(player, ctx) {
   if (ctx.level === 'easy') return { width: 100, force: 0 }
+  const read = ctx.reads[player.id]
   let width = 100, force = 0, raises = 0
   for (const a of ctx.state.history) {
     if (a.street === 'preflop') {
       if (isRaise(a)) raises++
       if (a.player !== player.id) continue
-      if (isRaise(a)) width = Math.min(raises > 1 ? 8 : 26, 6 + 105 * ctx.blind / a.to)
-      if (a.type === 'call') width = Math.min(width, raises > 1 ? 15 : raises ? 33 : 57)
+      if (isRaise(a)) {
+        const change = raises > 1 ? 3 * read.reraise : 1.6 * read.open
+        width = Math.min(raises > 1 ? 8 : 26, 6 + 105 * ctx.blind / a.to) * (1 + change)
+      }
+      if (a.type === 'call') width = Math.min(width, (raises > 1 ? 15 : raises ? 33 : 57) * (1 + read.loose))
     } else if (a.player === player.id) {
       if (isRaise(a)) force += a.street === ctx.state.street ? 1.2 : 0.65
       if (a.type === 'call') force += 0.45
     }
   }
-  return { width, force: Math.min(2.5, force) * (ctx.level === 'hard' ? 1 : 0.73) }
+  // Frequent pressure is weaker evidence of a premium holding.
+  force *= 1 - 1.5 * read.aggression
+  return { width: clamp(width, 3, 100), force: Math.min(2.5, force) * (ctx.level === 'hard' ? 1 : 0.73) }
 }
 
 function lineWeight(holding, boardScore, force) {
@@ -211,7 +147,12 @@ function equityCounter(ctx) {
   const pos = id => (id - ctx.state.dealer + ctx.state.players.length - 1) % ctx.state.players.length
   const earlier = ctx.opponents.map(p => pos(p.id) < pos(ctx.me.id))
   let total = 0, won = 0, chips = 0, chop = true
-  function count(hero, values, weight) {
+  const turn = ctx.state.street === 'flop' || ctx.state.street === 'turn'
+  const lookAhead = turn && !ctx.terminal && ctx.level !== 'easy' &&
+    ctx.me.stack > ctx.legal.callAmount && !ctx.opponents.some(p => p.allIn)
+  const groups = new Map()
+  function count(hero, values, weight, card) {
+    let payout = 0
     total += weight
     for (let i = 0; i < layers.length; i++) {
       const { amount, eligible } = layers[i]
@@ -226,12 +167,31 @@ function equityCounter(ctx) {
       if (tied !== eligible.length + 1) chop = false
       if (!tied) continue
       if (i === 0 && tied === 1) won += weight
-      chips += weight * (Math.floor(amount / tied) + Number(ahead < amount % tied))
+      payout += Math.floor(amount / tied) + Number(ahead < amount % tied)
+    }
+    chips += weight * payout
+    if (lookAhead && card) {
+      let group = groups.get(card)
+      if (!group) {
+        group = { hands: 0, weight: 0, chips: 0 }
+        groups.set(card, group)
+      }
+      group.hands++
+      group.weight += weight
+      group.chips += weight * payout
     }
   }
-  return { count, result: () => ({
-    equity: clamp(chips / total / ctx.pot, 0, 1), mainWin: won / total, chop,
-  }) }
+  function result() {
+    const equity = clamp(chips / total / ctx.pot, 0, 1)
+    // Small card buckets regress toward the unconditional equity to limit
+    // overfitting the same simulation used to choose the next action.
+    const next = Array.from(groups.values(), g => ({
+      probability: g.weight / total,
+      equity: (g.hands * g.chips / (g.weight * ctx.pot) + 12 * equity) / (g.hands + 12),
+    }))
+    return { equity, mainWin: won / total, chop, next }
+  }
+  return { count, result }
 }
 
 // Exactly 45 choose 2 = 990 legal villain pockets on the river. On the turn
@@ -315,7 +275,7 @@ function equity(ctx) {
       for (const hand of hands) hand[card] = own[card]
     }
     for (let i = 0; i < hands.length; i++) values[i] = score(hands[i])
-    counter.count(score(own), values, weight)
+    counter.count(score(own), values, weight, own[board.length + 2])
   }
   return { ...counter.result(), equityModel: 'sampled' }
 }
@@ -327,17 +287,26 @@ function raiseEV(ctx, result, to, passiveEV) {
   // The minimum legal bet can exceed the last opponent's stack. The
   // unmatched chips come back, so only the effective increment is at risk.
   const extra = Math.min(to, ctx.effective) - state.currentBet
-  const fraction = extra / pot
   const live = opponents.filter(p => !p.allIn)
-  const fold = clamp(0.09 + 0.72 * fraction / (1 + fraction) +
-    (style.bluff - 0.15) * 0.55 - (legal.canCall ? 0.16 : 0), 0.04, 0.65)
-  const allFold = fold ** live.length
+  let allFold = 1, meanFold = 0, chips = 0, callers = 0
+  for (const p of live) {
+    const match = Math.min(p.stack, to - p.bet)
+    const price = match / (pot + extra + match)
+    const fold = clamp(0.07 + 1.05 * price + ctx.reads[p.id].fold +
+      (style.bluff - 0.15) * 0.35 - (legal.canCall ? 0.14 : 0), 0.03, 0.78)
+    allFold *= fold
+    meanFold += fold / live.length
+    chips += (1 - fold) * match
+    callers += 1 - fold
+  }
   const take = live.length === opponents.length ? pot - legal.callAmount + bonus : passiveEV
-  const reply = live.reduce((sum, p) => sum + Math.min(p.stack, to - p.bet), 0) / live.length
+  const reply = chips / callers
   const { equity, mainWin } = result
-  const pressure = 0.33 + fold / (1 - fold) + (legal.canCall ? 0.22 : 0)
+  const pressure = 0.33 + meanFold / (1 - meanFold) + (legal.canCall ? 0.22 : 0)
   const called = equity / (1 + pressure * (1 - equity))
-  const contested = called * (pot + extra + reply) - (legal.callAmount + extra) + mainWin * bonus
+  const room = ctx.effective - to
+  const later = nextStreetValue(ctx, result.next, pot + extra + reply, room, pressure)
+  const contested = called * (pot + extra + reply) - (legal.callAmount + extra) + mainWin * bonus + later
   return allFold * take + (1 - allFold) * contested
 }
 
@@ -345,7 +314,8 @@ function cardStrategy(ctx) {
   const { state, me, terminal, level, legal, bonus, pot, behind } = ctx
   const result = equity(ctx)
   const { equity: share, mainWin, equityModel, chop } = result
-  const base = { equity: share, equityModel }
+  const base = { equity: share, equityModel, chop, futureCards: result.next.length,
+    nextStreet: result.next.length ? (state.street === 'flop' ? 'turn' : 'river') : null }
   if (!chop && !state.squid && level !== 'easy' && state.street === 'river' &&
       ctx.opponents.length === 1 && legal.canRaise) {
     const solved = riverStrategy(state, me.id, level)
@@ -365,10 +335,13 @@ function cardStrategy(ctx) {
   // With no decision left, exact pot odds apply to the showdown distribution.
   // Otherwise discount equity we may not realise after another bet.
   const risk = terminal ? 0 : (0.04 + behind * 0.025) * (legal.canCall ? 1 : 0.45)
-  const passiveEV = pot * share * (1 - risk) - legal.callAmount + bonus * mainWin
+  const room = Math.max(0, ctx.effective - state.currentBet)
+  const later = nextStreetValue(ctx, result.next, pot, room)
+  const passiveEV = pot * share * (1 - risk) - legal.callAmount + bonus * mainWin + later
   const raises = []
   if (!chop && legal.canRaise && ctx.effective > state.currentBet) {
-    const sizes = legal.canCall ? [0.55, 0.95] : [0.40, 0.82]
+    const sizes = level === 'easy' ? [0.5, 1] : [1 / 3, 0.5, 0.75, 1]
+    if (level === 'hard' && room > pot && room <= 2 * pot) sizes.push(room / pot)
     for (const size of sizes) {
       const to = raiseTo(ctx, state.currentBet + pot * size)
       if (!raises.some(r => r.to === to)) raises.push({ to, ev: raiseEV(ctx, result, to, passiveEV) })
@@ -383,9 +356,17 @@ function cardStrategy(ctx) {
 // read are the acting seat's. A fixed RNG makes simulations reproducible.
 export function actionStrategy(state, seatIndex, difficulty = 'normal', rng = Math.random) {
   const ctx = context(state, seatIndex, difficulty, rng)
-  const strategy = !ctx.terminal && state.street === 'preflop' ? preflop(ctx) : cardStrategy(ctx)
+  const base = (state.street === 'preflop' && preflopStrategy(ctx)) || cardStrategy(ctx)
+  const strategy = rankPolicy(ctx, base)
   const ev = strategy.actions.reduce((sum, a) => sum + a.ev * a.probability, 0)
-  return { ...strategy, ev, terminal: ctx.terminal, bonus: ctx.bonus }
+  return { nextStreet: null, futureCards: 0, rankAware: false, ...strategy, ev,
+    terminal: ctx.terminal, bonus: ctx.bonus, finalHand: finalHand(state), readHands: ctx.readHands }
+}
+
+// Reference chart before ranking adjustments. No hole cards are consulted.
+export function rangeFor(state, seatIndex, difficulty = 'hard') {
+  if (state.street !== 'preflop' || state.actor !== seatIndex || seatIndex == null) return null
+  return preflopRange(context(state, seatIndex, difficulty, Math.random))
 }
 
 export function chooseAction(state, seatIndex, difficulty = 'normal', rng = Math.random) {

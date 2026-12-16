@@ -23,6 +23,7 @@ export function assess(session, hand) {
   session.reports[hand.handNo]=decisions.map(d=>({
     handNo:d.handNo,index:d.index,street:d.street,score:d.score,lossBB:d.lossBB,grade:d.grade,
     actual:d.actual,best:d.best,starting:d.starting,currentBet:d.currentBet,callAmount:d.callAmount,
+    rankAware:d.rankAware,protectLead:d.protectLead,
   }))
   const misses=reviewSummary(decisions).mistakes
   if (!misses.length) return
