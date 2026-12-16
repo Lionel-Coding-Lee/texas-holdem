@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { basename } from 'node:path'
 import { unzipSync } from 'fflate'
 import { macApp, macZip, webPage, webZip, windowsTargets } from './artifacts.js'
@@ -34,7 +35,13 @@ if (process.platform === 'darwin') {
 
 const readme = readFileSync('README.md', 'utf8')
 const downloadBase = 'https://github.com/Lionel-Coding-Lee/texas-holdem/raw/refs/heads/main/'
-for (const path of [macZip, webZip, ...windowsTargets.map(target => target.exe)]) {
+const downloads = [macZip, webZip, ...windowsTargets.map(target => target.exe)]
+for (const path of downloads) {
   assert.ok(readme.includes(`](${downloadBase}${path})`), 'README 缺少下载链接 ' + path)
 }
+const manifest = downloads.map(file => createHash('sha256').update(readFileSync(file)).digest('hex') +
+  '  ' + basename(file) + '\n').join('')
+const checksumFile = 'dist/SHA256SUMS'
+if (process.argv.includes('--write-checksums')) writeFileSync(checksumFile, manifest)
+assert.equal(readFileSync(checksumFile,'utf8'),manifest,'下载文件的 SHA-256 与校验清单不一致')
 console.log(`v${release.version} Web 和 macOS 压缩包、版本、内嵌游戏及 README 下载路径校验通过`)

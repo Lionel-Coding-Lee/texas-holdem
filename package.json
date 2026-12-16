@@ -1,6 +1,6 @@
 {
   "name": "texas-holdem-offline",
-  "version": "1.6.0",
+  "version": "2.0.0",
   "description": "单机无限注德州扑克",
   "private": true,
   "type": "module",
@@ -10,12 +10,13 @@
     "mac": "npm run build && bash mac/build.sh",
     "win": "npm run build && node windows/build.js",
     "verify:win": "node windows/verify.js",
-    "dist": "npm run build && bash mac/build.sh && node windows/build.js && npm run verify:dist",
+    "dist": "npm run build && bash mac/build.sh && node windows/build.js && node scripts/verify-dist.js --write-checksums && npm run verify:win",
     "verify:dist": "node scripts/verify-dist.js && npm run verify:win",
     "smoke:win": "node windows/smoke.js",
     "smoke": "npm run build && node scripts/smoke.js",
     "smoke:variants": "npm run build && node scripts/variants-smoke.js",
-    "smoke:saves": "npm run build && node scripts/saves-smoke.js"
+    "smoke:saves": "npm run build && node scripts/saves-smoke.js",
+    "smoke:training": "npm run build && node scripts/training-smoke.js"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

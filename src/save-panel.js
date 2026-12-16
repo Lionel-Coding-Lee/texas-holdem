@@ -25,7 +25,7 @@ function savePage(s){
     <h3>跨设备迁移</h3>
     <div class="save-file">${action('export-file','导出文件')+action('import-file','导入文件')+action('text','复制或粘贴')}</div>
     <input type="file" id="save-file" accept=".txt,text/plain" hidden>
-    <p class="note">备份包括当前牌局、战绩、错题和偏好，不包含其他槽位。存档含未发牌堆，请自行保管。</p>
+    <p class="note">备份包括牌局、战绩、错题、训练进度和偏好，不包含其他槽位。存档含未发牌堆，请自行保管。</p>
     </div><div class="panel-actions"><button class="action gold" data-do="close">返回牌桌</button></div>`
 }
 function dialog(title,inner,buttons) {
@@ -50,7 +50,7 @@ export function saveController(open,getSession,apply,toast,getTraining=()=>null)
     pending=transfer
     open(dialog('确认载入',`<h3>${escape(meta.name||'外部存档')}</h3>
       <p>${line(meta)}<br>${time(meta.savedAt)}</p>
-      <p class="note">确认后将替换当前自动存档，包括牌局、统计和偏好。三个手动槽位保持原样。需要保留当前进度，请先返回存入空槽。</p>
+      <p class="note">确认后将替换当前自动存档，包括牌局、统计和偏好。${transfer.training?'训练历史也会替换，共 '+transfer.training.attempts+' 次练习。':'此存档没有训练数据，本机练习进度将保留。'}三个手动槽位保持原样。要保留当前进度，请先返回存入空槽。</p>
       <p id="save-error" role="alert"></p>`,action('apply','确认载入','','action gold')))
   }
   function fromText(text) {

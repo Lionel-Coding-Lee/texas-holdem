@@ -1,6 +1,7 @@
 // Small icons share the same rounded outline. Cards and chips use a fixed
 // viewBox so that the faces remain sharp on a high-density screen.
 const lines = {
+  academy:'<path d="m2 9 10-5 10 5-10 5-10-5Zm4 2v6q6 4 12 0v-6M22 9v7"/>',
   short:'<rect x="4" y="2" width="16" height="20" rx="3"/><path d="M14 6c-3 0-5 3-5 7a3.5 3.5 0 1 0 1-2"/>',
   hunter:'<path d="M8 13 5 22l7-3 7 3-3-9"/><circle cx="12" cy="8.6" r="6.5"/><path d="m9 9 2 2 4-4"/>',
   bomb:'<path d="M3 16h18M6 20h12M12 3v9m-4-4 4 4 4-4M2 5l3 3m17-3-3 3"/>',

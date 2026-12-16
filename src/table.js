@@ -52,6 +52,7 @@ export function header({game:g,prefs}) {
     </div>
     <nav>
       <button class="start-table" data-do="new" title="选择模式与开新局" aria-label="选择模式与开新局">${icon('plus')}<span>新牌局</span></button>
+      <button class="academy" data-do="train-home" title="训练中心 (T)" aria-label="训练中心">${icon('academy')}<span>训练</span></button>
       <button data-do="help" title="玩法与牌型" aria-label="玩法与牌型">${icon('book')}<span>牌型指南</span></button>
       <button data-do="history" title="牌局记录" aria-label="牌局记录">${icon('history')}<span>牌局记录</span></button>
       <button data-do="stats" title="战绩中心" aria-label="战绩中心">${icon('graph')}<span>战绩</span></button>

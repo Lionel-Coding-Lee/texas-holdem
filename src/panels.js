@@ -59,6 +59,7 @@ export function help(rules=false,mode='classic') {
     <h3>混合策略</h3>
     <p>轮到你时，点击底牌下方的牌型可查看建议频率和估计收益。电脑按频率选择行动，只使用自己的底牌和公开信息。单挑河牌在适用时用本地求解器近似计算策略。其他场景综合起手牌表、胜率估计、筹码与对手风格。</p>
     <h3>键盘操作</h3>
+    <p><kbd>T</kbd> 进入训练中心。可练习预设题目或自选底牌、公共牌、下注和筹码。训练期间牌桌暂停，答题不影响正式战绩。</p>
     <p><kbd>F</kbd> 弃牌　<kbd>C</kbd> 跟注或过牌　<kbd>R</kbd> 下注或加注</p>
     <p><kbd>←</kbd> <kbd>→</kbd> 调整金额　<kbd>空格</kbd> 下一手　<kbd>Esc</kbd> 关闭面板</p>
     </article>` : `${short?'<h3>短牌 · 同花大于葫芦，A6789 是最小顺子</h3>':''}<ol class="ranks">${table}</ol><p class="note">从两张底牌和五张公共牌中选最强的五张。花色不分大小。</p>`}
@@ -97,6 +98,7 @@ export function settings({ prefs }, draft, tab='new') {
     <div class="skin-row">${Array.from({length:8},(_,i)=>`<button data-do="option" data-key="heroAvatar" data-group="prefs" data-value="${i}" title="选择头像 ${i+1}" aria-pressed="${(prefs.heroAvatar||0)===i}">${portrait(i)}</button>`).join('')}</div>
     <p class="note">HUD 显示累计手数、V（主动入池率）、P（翻前加注率）、3B（再加注率）。点击头像查看详细数据。</p>
     <p class="note">偏好立即生效，自动保存在本机。切换玩法或人数请选「新牌局」。</p>
+    <p class="note">德州扑克 · v${document.querySelector('meta[name=application-version]').content}</p>
     `:`
     <div class="mode-select">${Object.entries(modeName).map(([key,n])=>`<button class="${draft.mode===key?'chosen':''}" data-do="option" data-group="game" data-key="mode" data-value='"${key}"' aria-pressed="${draft.mode===key}">${icon(modeIcon(key))}${n}</button>`).join('')}</div>
     <p class="mode-copy">${description[draft.mode]}</p>

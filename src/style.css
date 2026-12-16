@@ -3,6 +3,7 @@
 @import "./study.css";
 @import "./variants.css";
 @import "./save-panel.css";
+@import "./training.css";
 :root{
   color-scheme:dark;
   --ink:#081015;

@@ -1,0 +1,72 @@
+nav button.academy{color:#a7e2ca}
+.panel.training{width:min(602px,100%)}
+.training .panel-top{padding-block:16px}
+.training .scroll{padding-top:16px}
+.training-summary{background:radial-gradient(ellipse at 0 100%,#2464578a,transparent 80%),#122f30;border:1px solid #61917e5e;border-radius:13px;padding:16px;display:grid;grid-template-columns:repeat(4,1fr);gap:.92em;margin-bottom:20px}
+.training-summary>div{display:flex;flex-direction:column;gap:4px;color:#afd6cb;font-size:.9em}
+.training-summary b{font-size:1.44em;color:#fff;font-weight:600}
+.training-summary>i{height:5px;grid-column:1/-1;background:#ffffff18;border-radius:8px}
+.training-summary>i i{display:block;height:5px;background:#58d3a8;border-radius:8px}
+.lesson{background:#09151ca6;border:1px solid #fff1d321;border-radius:13px;padding:.85em 1.12em 1em}
+.lesson+.lesson{margin-top:12px}
+.lesson>div,.lesson-head,.practice-row,.pick-cards,.practice-deal,.editor-step{display:flex;align-items:center;gap:.67em;justify-content:space-between}
+.lesson>div b{font-size:1.09em;color:#f7ecd8}
+.lesson .soft,.lesson-head .soft,.editor-step .soft{border-color:#cfa95f61;color:var(--gold);height:2.2em;gap:.22em;padding:0 .7em;font-size:.9em}
+.lesson .icon{width:1.08em}
+.lesson p{margin:.39em 0;color:#cee1e1;font-size:.95em}
+.lesson small{display:block;color:#99b6bd;font-size:.9em;line-height:1.6}
+.training-form{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.training-form.amounts{grid-template-columns:repeat(3,1fr)}
+.training-form label{min-width:0;color:#b6c6ca;font-size:.9em}
+.training-form select,.training-form input{display:block;width:100%;margin-top:4px;height:38px;border:1px solid #d1cfb942;background:#08121a;padding:0 .7em;border-radius:7px;color:#ffebbd;font:inherit;font-size:1.08em}
+.training-form select{cursor:pointer}
+.training-form select:focus-visible{outline:2px solid var(--gold)}
+.practice-row{width:100%;text-align:left;padding:11px 5px;white-space:normal;border-bottom:1px solid #fff1df18}
+.practice-row:hover{background-color:#688f8617}
+.practice-row .mini{margin-left:0;font-size:.5px}
+.practice-row>span:nth-child(2){flex:1}
+.practice-row small{display:block;color:var(--quiet);margin-top:.35em}
+.practice-row em{font-style:normal;color:#8fe6c3;font-size:.9em}
+.practice-row .icon{color:#c6d8d9;width:1em}
+.pick-cards{justify-content:flex-start;gap:6px;font-size:.82px;margin:15px 0 9px}
+.pick-cards button{position:relative;border-radius:6px}
+.pick-cards button:nth-child(2){margin-right:12px}
+.pick-cards .blank{border:1px dashed #b4cccd5e;background:#010f16ab;display:grid;place-items:center}
+.pick-cards .blank .icon{width:45%;height:45%;color:#b8cdcf}
+.pick-cards .selecting{box-shadow:0 0 0 2px #fdd284,0 0 10px #edaa54a3}
+.panel p.editor-step{font-size:.88em;color:#f2ce89;margin:.8em 0}
+.card-picker{display:grid;grid-template-columns:repeat(13,1fr);gap:4px;margin-bottom:15px}
+.card-picker button{flex-direction:column;gap:0;background:linear-gradient(#f9f8ee,#e6e7df);font:bold 1.03em/1 Arial,sans-serif;padding:.32em 0;border-radius:5px}
+.card-picker .suit-s,.card-picker .suit-c{color:#14202b}
+.card-picker button:hover:not(:disabled){background:#ffe8a8;transform:translateY(-2px)}
+.card-picker button:disabled{opacity:.19}
+.card-picker button small{font-size:1em}
+#train-error{color:#ffb59e;font-size:.92em}
+.lesson-head{margin-bottom:10px;color:var(--gold)}
+.train-felt{margin-top:12px}
+.practice-deal{justify-content:center;gap:7em;margin:15px auto;font-size:.86px}
+.training .trial-actions button{height:3.4em}
+.training .trial-actions button:hover{background:#c19a5330}
+.training .note{line-height:1.6}
+@media(max-width:1310px){nav button.academy span{display:none}}
+@media(max-width:820px){nav .start-table{height:30px}.topbar nav{gap:3px}}
+.compact nav .academy span{display:none}
+.compact nav{gap:.16vw}
+@media(max-width:430px){
+  .compact nav button{padding:0 .15em;min-width:24px}
+  .compact .topbar{gap:4px}
+  .training .panel-top{padding:11px var(--in)}
+  .training .scroll{padding-top:12px}
+  .training-summary{padding:11px;gap:9px}
+  .training-summary b{font-size:1.25em}
+  .training-summary>div{font-size:.84em}
+  .training-form{gap:9px}
+  .training-form select,.training-form input{height:34px;font-size:16px;padding:0 7px}
+  .card-picker{gap:2px}
+  .card-picker button{font-size:13px}
+  .pick-cards{font-size:.56px;gap:4px}
+  .pick-cards button:nth-child(2){margin-right:5px}
+  .practice-row .mini{font-size:.4px}
+  .practice-deal{font-size:.73px}
+}
+@media(max-width:360px){.compact nav button{min-width:22px}.training .card-picker button{font-size:12px}.pick-cards{font-size:.49px;gap:3px}.training .practice-row{font-size:.94em}.training .practice-row .icon{display:none}}

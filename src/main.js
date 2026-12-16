@@ -8,6 +8,8 @@ import { $, draw, dock, header, showAmount, place } from './table.js'
 import { frame, settings, help, profile, historyPanel, restart, ranking, analysisPanel, record } from './panels.js'
 import { statsBody } from './statistics.js'
 import { saveController } from './save-panel.js'
+import { trainingController } from './trainer-ui.js'
+import { saveTraining } from './training.js'
 import { unlock, play } from './audio.js'
 
 let session = load() || newSession()
@@ -22,7 +24,8 @@ let simulating=false
 let opener
 const overlay = $('#overlay')
 const reviews = reviewController(panel,()=>session)
-const backups = saveController(panel,()=>session,applyBackup,toast)
+const trainer = trainingController(panel,()=>session,toast)
+const backups = saveController(panel,()=>session,applyBackup,toast,trainer.getProgress)
 const modalOpen = () => !overlay.hidden
 const sound = kind => { if (session.prefs.sound) play(kind) }
 const clamp = (n,min,max) => Math.max(min, Math.min(n,max))
@@ -152,6 +155,7 @@ function simulateRest() {
 
 function panel(html,keep=false) {
   clearTimeout(timer)
+  $('#toast').classList.remove('visible')
   if (!modalOpen()) opener = document.activeElement
   const y = keep ? $('.scroll')?.scrollTop : 0
   overlay.innerHTML = html
@@ -181,8 +185,13 @@ function reset(options) {
   refresh(true)
   sound('deal')
 }
-function applyBackup({session:restored}) {
+function applyBackup({session:restored,training}) {
   if(!save(restored)) throw Error('本地空间不足，未替换当前进度。')
+  if (training && !saveTraining(training)) {
+    save(session)
+    throw Error('训练记录无法写入，已取消载入。')
+  }
+  if (training) trainer.setProgress(training)
   close(false)
   session=restored
   game=session.game
@@ -203,6 +212,7 @@ function statistics(keep=false) {
   panel(frame('战绩中心',statsBody(session,statsTab,handKey),'statistics','graph'),keep)
 }
 function handle(cmd,data={}) {
+  if(cmd.startsWith('train-')) return trainer.command(cmd,data)
   if (cmd.startsWith('save-')) return backups.command(cmd,data)
   if (cmd.startsWith('re-')) return reviews.command(cmd,data)
   switch (cmd) {
@@ -310,6 +320,7 @@ overlay.addEventListener('toggle',e=>{
 },true)
 document.addEventListener('pointerdown',unlock)
 overlay.addEventListener('change',e=>{
+  if (e.target.tagName==='SELECT' && e.target.dataset.train) return trainer.select(e.target.dataset.train,e.target.value)
   if (e.target.id==='save-file') return backups.file(e.target)
   if (e.target.id==='replay-step') reviews.command('re-jump',{at:+e.target.value})
 })
@@ -321,6 +332,7 @@ document.addEventListener('click', e=>{
 })
 document.addEventListener('input',e=>{
   const el = e.target
+  if (el.tagName==='INPUT' && el.dataset.train) return trainer.update(el.dataset.train,el.valueAsNumber)
   if (el.dataset.setting && modalOpen()) {
     draft[el.dataset.setting] = el.valueAsNumber
     const big = draft.smallBlind*2
@@ -357,7 +369,7 @@ document.addEventListener('keydown',e=>{
     if (e.key==='Enter'||e.key==='Escape') e.target.blur()
     return
   }
-  const cmd = {f:'fold',c:'call',r:'raise',arrowleft:'less',arrowright:'more',' ':'next'}[e.key.toLowerCase()]
+  const cmd = {f:'fold',c:'call',r:'raise',t:'train-home',arrowleft:'less',arrowright:'more',' ':'next'}[e.key.toLowerCase()]
   if (!cmd || (cmd==='next' && (!game.result || e.target.closest('button')))) return
   e.preventDefault()
   if (!e.repeat || ['less','more'].includes(cmd)) handle(cmd)
