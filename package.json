@@ -1,12 +1,12 @@
 {
   "name": "texas-holdem-offline",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "单机无限注德州扑克",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node scripts/build.js",
-    "test": "node --test",
+    "test": "node --test \"test/*.test.js\"",
     "mac": "npm run build && bash mac/build.sh",
     "win": "npm run build && node windows/build.js",
     "verify:win": "node windows/verify.js",

@@ -1,6 +1,7 @@
 import { legalActions } from './engine.js'
 import { newSession, save, load, step, startNext, ended, defaults } from './session.js'
-import { actionStrategy } from './bots.js'
+import { coachStrategy } from './review.js'
+import { reviewController } from './replay-panel.js'
 import { $, draw, dock, header, showAmount, place } from './table.js'
 import { frame, settings, help, profile, historyPanel, restart, ranking, analysisPanel, record } from './panels.js'
 import { statsBody } from './statistics.js'
@@ -17,6 +18,7 @@ let settingsTab
 let simulating=false
 let opener
 const overlay = $('#overlay')
+const reviews = reviewController(panel,()=>session)
 const modalOpen = () => !overlay.hidden
 const sound = kind => { if (session.prefs.sound) play(kind) }
 const clamp = (n,min,max) => Math.max(min, Math.min(n,max))
@@ -140,13 +142,7 @@ function simulateRest() {
 
 function analyse() {
   if (!isMyTurn()) return
-  // Make repeated looks at a decision consistent, without touching the game RNG.
-  let seed=17
-  for (const c of JSON.stringify([game.handNo,game.players[0].cards,game.history])) {
-    seed=(Math.imul(31,seed)+c.charCodeAt(0))>>>0
-  }
-  const rng = ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32)
-  panel(analysisPanel(game,actionStrategy(game,0,'hard',rng)))
+  panel(analysisPanel(game,coachStrategy(game)))
 }
 
 function panel(html,keep=false) {
@@ -161,6 +157,7 @@ function panel(html,keep=false) {
   if (y && $('.scroll')) $('.scroll').scrollTop = y
 }
 function close(continuePlay=true) {
+  reviews.cancel()
   overlay.hidden = true
   overlay.innerHTML = ''
   $('#game').removeAttribute('aria-hidden')
@@ -193,6 +190,7 @@ function statistics(keep=false) {
   panel(frame('战绩中心',statsBody(session,statsTab,handKey),'statistics','graph'),keep)
 }
 function handle(cmd,data={}) {
+  if (cmd.startsWith('re-')) return reviews.command(cmd,data)
   switch (cmd) {
     case 'stats': statsTab='overall'; handKey=''; return statistics()
     case 'stats-tab': statsTab=data.id; return statistics()
@@ -214,7 +212,7 @@ function handle(cmd,data={}) {
     case 'full': return fullscreen()
     case 'help': return panel(help())
     case 'rules': return panel(help(true))
-    case 'history': return panel(historyPanel(session))
+    case 'history': reviews.cancel(); return panel(historyPanel(session))
     case 'profile': return panel(profile(session, +data.id))
     case 'settings':
     case 'new':
@@ -275,6 +273,9 @@ overlay.addEventListener('toggle',e=>{
   delete item.dataset.record
 },true)
 document.addEventListener('pointerdown',unlock)
+overlay.addEventListener('change',e=>{
+  if (e.target.id==='replay-step') reviews.command('re-jump',{at:+e.target.value})
+})
 document.addEventListener('click', e=>{
   if (e.target===overlay) return close()
   const b = e.target.closest('[data-do]')
@@ -308,7 +309,7 @@ document.addEventListener('keydown',e=>{
   if (modalOpen()) {
     if (e.key==='Escape') close()
     if (e.key==='Tab') {
-      const choices = overlay.querySelectorAll('button:not(:disabled),summary')
+      const choices = overlay.querySelectorAll('button:not(:disabled),input:not(:disabled),summary')
       const first = choices[0], last = choices[choices.length-1]
       if (e.shiftKey && document.activeElement===first) { last.focus(); e.preventDefault() }
       if (!e.shiftKey && document.activeElement===last) { first.focus(); e.preventDefault() }

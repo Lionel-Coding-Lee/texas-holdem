@@ -3,6 +3,7 @@ import { chooseAction } from './bots.js'
 import { DECK } from './evaluator.js'
 import { initSquid, awardSquid, prepareSquid } from './squid.js'
 import { beginBook, trackSettled, restoreBook } from './career.js'
+import { assess } from './study.js'
 
 export const ORBIT_LIMIT = 10
 export const defaults = {
@@ -43,6 +44,7 @@ export function newSession(settings = {}, prefs = preferences, previous = null) 
   if (game.mode === 'squid') initSquid(game, options.bounty)
   return {
     game, options, prefs: { ...preferences, ...prefs }, past: [], book: beginBook(previous),
+    drills: previous?.drills?.slice() ?? [],
     stats: names.slice(0, seats).map(() => ({ played: 0, won: 0, biggest: 0 })),
   }
 }
@@ -149,6 +151,7 @@ export function step(session, userAction) {
       entry.biggest = Math.max(entry.biggest, net)
     }
     trackSettled(session, game, ended(game) ? standings(game) : null)
+    assess(session, snapshot(game))
   }
 }
 

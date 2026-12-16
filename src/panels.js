@@ -120,6 +120,7 @@ export function ranking({game:g,options}) {
     </div>
     ${isPaid?`<div class="log">${bounties(g,g.result.squid)}</div>`:''}
     ${fish&&!isPaid&&!over?'<p class="note">独赢主池抓一只，可重复拿。发完后没有鱿鱼的人向持有者按只付赏金。</p>':''}
+    ${over?'<button class="soft open-history" data-do="re-report">查看赛后报告</button>':''}
     </div><div class="panel-actions"><button class="soft" data-do="profile" data-id="0">${icon('graph')}我的战绩</button>
     <button class="action gold" data-do="${over?'new':'close'}">${over?'新牌局':'返回牌桌'}</button></div>`,'ranking','trophy')
 }
@@ -191,6 +192,7 @@ export function record(hand) {
     : `<div><b>${nameOf(hand,e.player)}</b><span>${actionName[e.type]}${e.type==='raise'?'至':''}${e.allIn?' · 全下':''}</span><strong>${e.amount?fmt(e.type==='raise'?e.to:e.amount):''}</strong></div>`).join('')
   const show = players.filter(p=>p.cards.length)
   return `<div class="log">
+    ${r?`<button data-do="re-open" class="soft replay-cta" data-hand="${hand.handNo}">${icon('history')}逐步复盘${icon('arrow')}</button>`:''}
     <p>${hand.orbit && hand.mode!=='knockout'?'第 '+hand.orbit+' 圈 · ':''}庄家 ${nameOf(hand,dealer)} · 盲注 ${fmt(smallBlind)} / ${fmt(bigBlind)}</p>
     ${r?.squid?`<p class="plus">${r.squid.winner===null?'主池平分，未发鱿鱼':nameOf(hand,r.squid.winner)+'抓到 1 只鱿鱼'} · 剩 ${r.squid.remaining} 只</p>${!r.squid.remaining?bounties(hand,r.squid):''}`:''}
     ${hand.board.length ? `<div><b>公共牌</b>${mini(hand.board)}</div>` : ''}
@@ -203,7 +205,7 @@ export function record(hand) {
 }
 export function historyPanel({game,past}) {
   const hands = [snapshot(game), ...past]
-  return frame('牌局记录', `<div class="scroll">
+  return frame('复盘中心', `<div class="tabs"><button class="chosen" data-do="history">牌局记录</button><button data-do="re-report">本场报告</button><button data-do="re-book">错题本</button></div><div class="scroll">
     <p class="note">最近 ${hands.length} 手 · 右侧为你的净输赢${game.squid?'，含赏金':''}</p>
     ${hands.map((h,i)=>`<details ${i?'data-record="'+(i-1)+'"':'open'}><summary>
     <b>第 ${h.handNo} 手</b>${h.players[0].out?'观战':mini(h.players[0].cards)}
